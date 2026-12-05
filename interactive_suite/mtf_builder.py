@@ -76,7 +76,7 @@ class MTFMasterBuilder:
         if hasattr(self, "raw_dir") and self.raw_dir and self.raw_dir.exists():
             for f in self.raw_dir.glob("*.dta"):
                 fname = f.name.lower()
-                if ("household" in fname or "energy" in fname or "field" in fname or "hh" in fname) and "master" not in fname and "roster" not in fname and not fname.startswith("section_"):
+                if ("household" in fname or "energy" in fname or "field" in fname or "hh" in fname) and "master" not in fname and "roster" not in fname and not fname.startswith(("section_", "sec_")):
                     monolithic_hh = f
                     break
 
@@ -205,18 +205,18 @@ class MTFMasterBuilder:
             "generator": ["sec_c_generator_roster.dta", "section_c_generator_roster.dta", "SEC_C_GENERATOR.dta", "sec_c_generator.dta", "generator.dta"],
             "rechar_ba": ["sec_c_rechargeablebattery_roster.dta", "section_c_rechargeablebattery_roster.dta", "SEC_C_RECHAR_BA.dta", "sec_c_rechar_ba.dta", "rechar_ba.dta"],
             "solar_device": ["sec_c_solardevice_roster.dta", "section_c_solardevice_roster.dta", "Solar_C_Device.dta", "solar_c_device.dta", "solar_device.dta"],
-            "fuel_h11": ["sec_h_fuel_h11_roster.dta", "section_h_fuel_h11_roster.dta", "fuel_H11.dta", "fuel_h11.dta"],
-            "cookstoves": ["sec_g_cookstoves_roster.dta", "section_g_cookstoves_roster.dta", "cookstoves.dta"],
+            "fuel_h11": ["sec_h_fuel_roster.dta", "sec_h_fuel_h11_roster.dta", "section_h_fuel_h11_roster.dta", "fuel_H11.dta", "fuel_h11.dta"],
+            "cookstoves": ["sec_g_cookstove_roster.dta", "sec_g_cookstoves_roster.dta", "section_g_cookstoves_roster.dta", "cookstoves.dta"],
             "stove_fuel": ["sec_g_stovefuel_roster.dta", "section_g_stovefuel_roster.dta", "stove_fuel.dta"],
             "appliances": ["sec_f_appliance_roster.dta", "section_f_appliance_roster.dta", "appliances.dta", "appliance.dta"],
             "hhroster": ["sec_a1_hh_roster.dta", "section_a1_hh_roster.dta", "hhroster.dta"],
             "food": ["sec_o_food_roster.dta", "section_o_food_roster.dta", "food.dta"],
-            "nonfood_1mon": ["sec_o_nonfood_1mon_roster.dta", "section_o_nonfood_1mon_roster.dta", "nonfood_1mon.dta"],
-            "nonfood_12mon": ["sec_o_nonfood_12mon_roster.dta", "section_o_nonfood_12mon_roster.dta", "nonfood_12mon.dta"],
-            "fuel_consump": ["sec_i_fuel_consumption_roster.dta", "section_i_fuel_consumption_roster.dta", "fuel_consumption.dta"],
-            "time_coll": ["sec_i_time_collecting_roster.dta", "section_i_time_collecting_roster.dta", "time_collecting.dta", "time_coll.dta"],
+            "nonfood_1mon": ["sec_o_nonfood1_roster.dta", "sec_o_nonfood_1mon_roster.dta", "section_o_nonfood_1mon_roster.dta", "nonfood_1mon.dta"],
+            "nonfood_12mon": ["sec_o_nonfood12_roster.dta", "sec_o_nonfood_12mon_roster.dta", "section_o_nonfood_12mon_roster.dta", "nonfood_12mon.dta"],
+            "fuel_consump": ["sec_i_fueluse_roster.dta", "sec_i_fuel_consumption_roster.dta", "section_i_fuel_consumption_roster.dta", "fuel_consumption.dta"],
+            "time_coll": ["sec_i_timecollect_roster.dta", "sec_i_time_collecting_roster.dta", "section_i_time_collecting_roster.dta", "time_collecting.dta", "time_coll.dta"],
             "time_use": ["section_l.dta", "sec_l.dta", "sec_i_time_use_roster.dta", "section_i_time_use_roster.dta", "time_use.dta"],
-            "lighting_fuel": ["sec_h_lighting_fuel_roster.dta", "section_h_lighting_fuel_roster.dta", "lighting_fuel.dta"],
+            "lighting_fuel": ["sec_h_lightfuel_roster.dta", "sec_h_lighting_fuel_roster.dta", "section_h_lighting_fuel_roster.dta", "lighting_fuel.dta"],
             "solar_business": ["sec_a2_solar_business_roster.dta", "section_a2_solar_business_roster.dta", "solar_business.dta"],
             "admin_info": ["admin_info.dta"]
         }
@@ -532,7 +532,7 @@ class MTFMasterBuilder:
         if hasattr(self, "raw_dir") and self.raw_dir and self.raw_dir.exists():
             for f in self.raw_dir.glob("*.dta"):
                 fname = f.name.lower()
-                if ("household" in fname or "energy" in fname or "field" in fname or "hh" in fname) and "master" not in fname and "roster" not in fname and not fname.startswith("section_"):
+                if ("household" in fname or "energy" in fname or "field" in fname or "hh" in fname) and "master" not in fname and "roster" not in fname and not fname.startswith(("section_", "sec_")):
                     monolithic_hh = f
                     break
 
@@ -636,7 +636,7 @@ class MTFMasterBuilder:
             df = df.merge(admin, on="interview__id", how="left", suffixes=("", "_admin"))
 
         # Merge core household single-record modules (Sections A to N)
-        core_files = sorted(list(self.raw_dir.glob("section_*.dta")))
+        core_files = sorted(list(self.raw_dir.glob("section_*.dta")) + list(self.raw_dir.glob("sec_*.dta")))
         for f in core_files:
             fname = f.name.lower()
             if "roster" in fname or "device" in fname:
