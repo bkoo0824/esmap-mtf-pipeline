@@ -406,32 +406,40 @@
 	capture drop stove_ics
 	capture drop stove_clean
 	capture drop stove_elec
+	capture drop stove_other
 	gen byte stove_3stone = (mainstove == 1)
 	gen byte stove_trad   = (mainstove == 2)
 	gen byte stove_ics    = (mainstove == 3)
 	gen byte stove_clean  = inlist(mainstove, 4, 6, 7, 8)
 	gen byte stove_elec   = (mainstove == 5)
+	gen byte stove_other  = (mainstove == 555 | missing(mainstove))
 
-	svy: mean stove_3stone stove_trad stove_ics stove_clean stove_elec
+	svy: mean stove_3stone stove_trad stove_ics stove_clean stove_elec stove_other
 	scalar json_STOVE_3STONE_N = e(b)[1,1] * 100
 	scalar json_STOVE_TRAD_N   = e(b)[1,2] * 100
 	scalar json_STOVE_ICS_N    = e(b)[1,3] * 100
 	scalar json_STOVE_CLEAN_N  = e(b)[1,4] * 100
 	scalar json_STOVE_ELEC_N   = e(b)[1,5] * 100
+	scalar json_STOVE_OTHER_N  = e(b)[1,6] * 100
+	scalar json_STOVE_CLEAN_ALL_N = json_STOVE_CLEAN_N + json_STOVE_ELEC_N
 
-	svy, subpop(if loc_urban_rural == 1): mean stove_3stone stove_trad stove_ics stove_clean stove_elec
+	svy, subpop(if loc_urban_rural == 1): mean stove_3stone stove_trad stove_ics stove_clean stove_elec stove_other
 	scalar json_STOVE_3STONE_U = e(b)[1,1] * 100
 	scalar json_STOVE_TRAD_U   = e(b)[1,2] * 100
 	scalar json_STOVE_ICS_U    = e(b)[1,3] * 100
 	scalar json_STOVE_CLEAN_U  = e(b)[1,4] * 100
 	scalar json_STOVE_ELEC_U   = e(b)[1,5] * 100
+	scalar json_STOVE_OTHER_U  = e(b)[1,6] * 100
+	scalar json_STOVE_CLEAN_ALL_U = json_STOVE_CLEAN_U + json_STOVE_ELEC_U
 
-	svy, subpop(if loc_urban_rural == 2): mean stove_3stone stove_trad stove_ics stove_clean stove_elec
+	svy, subpop(if loc_urban_rural == 2): mean stove_3stone stove_trad stove_ics stove_clean stove_elec stove_other
 	scalar json_STOVE_3STONE_R = e(b)[1,1] * 100
 	scalar json_STOVE_TRAD_R   = e(b)[1,2] * 100
 	scalar json_STOVE_ICS_R    = e(b)[1,3] * 100
 	scalar json_STOVE_CLEAN_R  = e(b)[1,4] * 100
 	scalar json_STOVE_ELEC_R   = e(b)[1,5] * 100
+	scalar json_STOVE_OTHER_R  = e(b)[1,6] * 100
+	scalar json_STOVE_CLEAN_ALL_R = json_STOVE_CLEAN_R + json_STOVE_ELEC_R
 
 	* Shorthand aliases for Table 1
 	forval t = 0/5 {
@@ -983,6 +991,8 @@
 		STOVE_ICS_N STOVE_ICS_U STOVE_ICS_R ///
 		STOVE_CLEAN_N STOVE_CLEAN_U STOVE_CLEAN_R ///
 		STOVE_ELEC_N STOVE_ELEC_U STOVE_ELEC_R ///
+		STOVE_OTHER_N STOVE_OTHER_U STOVE_OTHER_R ///
+		STOVE_CLEAN_ALL_N STOVE_CLEAN_ALL_U STOVE_CLEAN_ALL_R ///
 		Q1_ELEC_ACC Q2_ELEC_ACC Q3_ELEC_ACC Q4_ELEC_ACC Q5_ELEC_ACC ///
 		Q1_MECS_ACC Q2_MECS_ACC Q3_MECS_ACC Q4_MECS_ACC Q5_MECS_ACC ///
 		MHH_ELEC_ACC FHH_ELEC_ACC MHH_ELEC_T45 FHH_ELEC_T45 MHH_MECS_ACC FHH_MECS_ACC ///
