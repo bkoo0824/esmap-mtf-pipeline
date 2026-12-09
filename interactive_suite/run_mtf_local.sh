@@ -36,17 +36,16 @@ fi
 echo "==============================================================================="
 echo " Please select an operation [Default: 1]:"
 echo ""
-echo "  [0] 1-Click Country Setup: Scan Data & Generate Calibration Excel (Step 1)"
-echo "  [1] Launch JupyterLab Interactive Analyzer (Web Browser Notebook)"
-echo "  [2] 1-Click Fast Production Engine (Instantly Export Excel & JSON)"
-echo "  [3] 1-Click Full Publication Report & Charts (Generate 17 Charts + Word Report)"
-echo "  [4] 1-Click Error Diagnostics & Support Dispatcher (Report to Bryan Koo)"
-echo "  [5] Update Tools & Apply Latest GitHub Patches"
-echo "  [6] Force Rebuild Master Dataset from Raw Survey Modules & Calibration Excel"
+echo "  [1] 1-Click Full Publication Report & Charts (17 Charts + Word Report)"
+echo "  [2] Launch JupyterLab Interactive Analyzer (Web Browser Notebook)"
+echo "  [3] 1-Click Country Setup: Scan Data & Generate Calibration Excel"
+echo "  [4] Update Tools & Apply Latest GitHub Patches"
+echo "  [5] 1-Click Error Diagnostics & Support Dispatcher (Report to Bryan Koo)"
 echo "==============================================================================="
-read -p "Select (0/1/2/3/4/5/6, Default Enter=1): " CHOICE
+read -p "Select (1/2/3/4/5, Default Enter=1): " CHOICE
+CHOICE="${CHOICE:-1}"
 
-if [ "$CHOICE" = "0" ]; then
+if [ "$CHOICE" = "1" ]; then
     echo ""
     echo "[*] Scanning Data/ folder to detect country metadata and generate Calibration Workbook..."
     CALIB_SCRIPT=""
@@ -63,7 +62,7 @@ if [ "$CHOICE" = "0" ]; then
         echo "==============================================================================="
         echo " ✓ Success! Country Calibration Workbook generated in the root folder."
         echo " ★ Next Step: Open MTF_..._Calibration.xlsx, review Sheet 3 and 6, save it,"
-        echo "   and then run this launcher again and select Option [3]!"
+        echo "   and then run this launcher again and select Option [1]!"
         echo "==============================================================================="
     else
         echo "❌ [ERROR] Could not find mtf_calibrator.py in dev_tools/."
@@ -87,7 +86,7 @@ if [ "$CHOICE" = "2" ]; then
     exit 0
 fi
 
-if [ "$CHOICE" = "3" ]; then
+if [ "$CHOICE" = "1" ]; then
     echo ""
     echo "[*] Step 1/3: Running MTF Engine to export calibrated econometric JSON..."
     python3 mtf_engine.py
@@ -123,13 +122,13 @@ if [ "$CHOICE" = "3" ]; then
     exit 0
 fi
 
-if [ "$CHOICE" = "4" ]; then
+if [ "$CHOICE" = "5" ]; then
     echo ""
     python3 report_error.py
     exit 0
 fi
 
-if [ "$CHOICE" = "5" ]; then
+if [ "$CHOICE" = "4" ]; then
     echo ""
     python3 update_tools.py
     exit 0
