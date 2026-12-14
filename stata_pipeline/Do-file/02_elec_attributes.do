@@ -357,7 +357,7 @@
 	if "$tariff_per_kwh" == "" {
 		local cl = lower(subinstr(subinstr("$country", "-", "_", .), " ", "_", .))
 		foreach f in "$tools/mtf_calibration_`cl'.xlsx" "$user/Tools/mtf_calibration_`cl'.xlsx" ///
-				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
+				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/MTF_${country}_Calibration.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
 			if "$tariff_per_kwh" == "" {
 				capture confirm file "`f'"
 				if !_rc {
@@ -379,6 +379,7 @@
 		di as error "No electricity tariff for $country_iso3: add a row to National_Tariff_Benchmark in the country calibration workbook (or define global tariff_per_kwh)."
 		exit 198
 	}
+	if "$tariff_source" == "" global tariff_source "00_country_globals.do (workbook via sync_config.py)"
 	di " Affordability tariff: $tariff_per_kwh local currency/kWh (source: $tariff_source)"
 	local tariff_avg = $tariff_per_kwh   // local currency per kWh
 

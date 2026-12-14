@@ -13,23 +13,11 @@
 	*  Output JSON: $out_sl/mtf_report_values.json (placeholder key-values) *
 	**************************************************************************
 
-	* Standalone fallback for paths
-	if "$wip_hh" == "" {
-		if c(username)=="bryan" {
-			global user "/media/bryan/Bryan/MTF/9_Data analysis_MTF countries/30_Namibia/Data Analysis"
-		}
-		if c(username)=="WB453090" {
-			global user "C:\Users\WB453090\OneDrive - WBG\1_mtf_energy_global_survey\9_Data analysis_MTF countries\30_Namibia\Data Analysis"
-		}
-		if c(username)=="wb570814" {
-			global user "C:\Users\wb570814\OneDrive - WBG\Desktop\MTF-desktop\Namibia\Data analysis"
-		}
-		global raw_hh    "$user/Data/household data/Household"
-		global wip_hh    "$user/Data/wip_hh"
-		global clean     "$user/Data/clean"
-		global output    "$user/Output"
-		global scripts   "$user/Do-file/streamlined"
-		global out_sl    "$output/streamlined"
+	* This file must be run from MTF_Master.do (paths and country globals come from there).
+	* No country-specific fallback paths are assumed.
+	if "$wip_hh" == "" | "$out_sl" == "" | "$country" == "" {
+		di as error "07_export.do must be run through MTF_Master.do: path or country globals are not set."
+		exit 601
 	}
 
 	use "$wip_hh/$master_dta", clear
@@ -1083,6 +1071,23 @@
 	file write jf _newline `"}"' _newline
 	file close jf
 
-	di " 07_export.do complete (10 sheets + expanded JSON)"
+	* ---- Run manifest: lets mtf.py and the report step verify what produced these results ----
+	quietly count
+	local n_obs = r(N)
+	capture file close mf
+	file open mf using "$out_sl/stata_run_manifest.json", write text replace
+	file write mf "{" _newline
+	file write mf `"  "country": "$country","' _newline
+	file write mf `"  "country_iso3": "$country_iso3","' _newline
+	file write mf `"  "tariff_per_kwh": ${tariff_per_kwh},"' _newline
+	file write mf `"  "tariff_source": "${tariff_source}","' _newline
+	file write mf `"  "master_dta": "$master_dta","' _newline
+	file write mf `"  "n_households": `n_obs',"' _newline
+	file write mf `"  "stata_version": "`c(stata_version)'","' _newline
+	file write mf `"  "run_date": "`c(current_date)' `c(current_time)'""' _newline
+	file write mf "}" _newline
+	file close mf
+
+	di " 07_export.do complete (10 sheets + expanded JSON + run manifest)"
 	di " Excel: `xls'"
 	di " JSON:  `json_out'"

@@ -30,8 +30,11 @@ except ImportError:
 class MTFMasterBuilder:
     """Compiles raw Survey Solutions modules into an authoritative MTF Master Dataset."""
 
-    def __init__(self, raw_dir: Optional[Path] = None, config_path: Optional[Path] = None):
+    def __init__(self, raw_dir: Optional[Path] = None, config_path: Optional[Path] = None,
+                 calibration_path: Optional[Path] = None):
         self.base_dir = Path(__file__).resolve().parent.parent
+        # When given (mtf.py always gives it), ONLY this workbook is used: no search, no fallbacks.
+        self.calibration_path = Path(calibration_path) if calibration_path else None
         self.raw_dir = Path(raw_dir) if raw_dir else self._find_raw_dir()
         self.config = self._load_config(config_path)
         self.excel_recodes: Dict[str, Dict[str, Any]] = {}
@@ -334,6 +337,10 @@ class MTFMasterBuilder:
             Path("other_specify_calibration.xlsx")
         ]
 
+        if self.calibration_path is not None:
+            if not self.calibration_path.exists():
+                raise FileNotFoundError(f"Calibration workbook not found: {self.calibration_path}")
+            candidates = [self.calibration_path]
         for c in candidates:
             if not c.exists():
                 continue

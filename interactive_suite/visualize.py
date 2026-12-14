@@ -77,6 +77,8 @@ JSON_PATH    = OUTPUT_DIR / "mtf_report_values.json"
 import argparse
 parser = argparse.ArgumentParser(description="ESMAP MTF Visualization Pipeline")
 parser.add_argument("--base-dir", default=None, help="Country working directory")
+parser.add_argument("--json", default=None, help="Explicit mtf_report_values JSON to use")
+parser.add_argument("--xlsx", default=None, help="Explicit indicator workbook (Summary / Full_Indicators) to use")
 _cli_args, _ = parser.parse_known_args()
 
 if _cli_args.base_dir:
@@ -100,6 +102,11 @@ if _cli_args.base_dir:
         XLS_PATH = OUTPUT_DIR / "MTF_Summary.xlsx"
     else:
         XLS_PATH = _xls_candidates[0]
+
+if _cli_args.json:
+    JSON_PATH = Path(_cli_args.json)
+if _cli_args.xlsx:
+    XLS_PATH = Path(_cli_args.xlsx)
 
 try:
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)

@@ -41,11 +41,12 @@ echo "  [2] Launch JupyterLab Interactive Analyzer (Web Browser Notebook)"
 echo "  [3] 1-Click Country Setup: Scan Data & Generate Calibration Excel"
 echo "  [4] Update Tools & Apply Latest GitHub Patches"
 echo "  [5] 1-Click Error Diagnostics & Support Dispatcher (Report to Bryan Koo)"
+echo "  [6] Force Rebuild Master Dataset from raw modules and calibration workbook"
 echo "==============================================================================="
 read -p "Select (1/2/3/4/5, Default Enter=1): " CHOICE
 CHOICE="${CHOICE:-1}"
 
-if [ "$CHOICE" = "1" ]; then
+if [ "$CHOICE" = "3" ]; then
     echo ""
     echo "[*] Scanning Data/ folder to detect country metadata and generate Calibration Workbook..."
     CALIB_SCRIPT=""
@@ -66,22 +67,6 @@ if [ "$CHOICE" = "1" ]; then
         echo "==============================================================================="
     else
         echo "❌ [ERROR] Could not find mtf_calibrator.py in dev_tools/."
-    fi
-    exit 0
-fi
-
-if [ "$CHOICE" = "2" ]; then
-    echo ""
-    if ! python3 mtf_engine.py; then
-        python3 report_error.py --error "Engine crashed from launcher menu"
-    else
-        if [ -d "Output" ]; then
-            if command -v xdg-open &> /dev/null; then
-                xdg-open "Output" > /dev/null 2>&1 &
-            elif command -v open &> /dev/null; then
-                open "Output" > /dev/null 2>&1 &
-            fi
-        fi
     fi
     exit 0
 fi
