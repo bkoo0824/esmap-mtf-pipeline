@@ -62,6 +62,15 @@ class MTFMasterBuilder:
                         return c
         return Path("..") if ((Path("..") / "hhroster.dta").exists() or (Path("..") / "section_a1_hh_roster.dta").exists() or (Path("..") / "sec_a1_hh_roster.dta").exists()) else Path("Data")
 
+    # canonical country name + ISO3, keyed by lower-case letters only
+    COUNTRY_TABLE = {
+        "liberia": ("Liberia", "LBR"), "nigeria": ("Nigeria", "NGA"), "mozambique": ("Mozambique", "MOZ"),
+        "mali": ("Mali", "MLI"), "guineabissau": ("Guinea-Bissau", "GNB"), "gambia": ("Gambia", "GMB"),
+        "thegambia": ("Gambia", "GMB"), "namibia": ("Namibia", "NAM"), "rwanda": ("Rwanda", "RWA"),
+        "ethiopia": ("Ethiopia", "ETH"), "kenya": ("Kenya", "KEN"), "sierraleone": ("Sierra Leone", "SLE"),
+        "zambia": ("Zambia", "ZMB"), "uganda": ("Uganda", "UGA"), "somalia": ("Somalia", "SOM"),
+    }
+
     @staticmethod
     def _col(df: pd.DataFrame, col_name: str, default: Any = np.nan) -> pd.Series:
         """Safely retrieves a column as a pandas Series matching df index, avoiding scalar bool indexing errors."""
@@ -183,6 +192,21 @@ class MTFMasterBuilder:
                 "time_use": {"primary": "section_i_time_use_roster.dta", "fallbacks": ["time_use.dta"]},
                 "appliances": {"primary": "section_f_appliance_roster.dta", "fallbacks": ["appliances.dta", "appliance.dta"]}
             }
+        # ISO3 must always accompany the country (it keys the tariff table): derive it from the
+        # country name when the config / workbook did not supply it.
+        if cfg.get("country") and not cfg.get("country_iso3"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"], cfg["country_iso3"] = self.COUNTRY_TABLE[key]
+            else:
+                print(f"[!] ISO3 code for '{cfg['country']}' is unknown: set 'country_iso3' in country_config.yaml "
+                      "or in the calibration workbook (Instructions_&_Metadata).")
+        elif cfg.get("country"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"] = self.COUNTRY_TABLE[key][0]   # canonical spelling, e.g. Guinea-Bissau
+        if cfg.get("country") and not cfg.get("master_dta"):
+            cfg["master_dta"] = f"MTF_{cfg.get('survey_year', 2024)}_HH_{cfg['country']}_Master.dta"
         return cfg
 
     def _resolve_file(self, mod_key: str) -> Optional[Path]:
@@ -280,6 +304,9 @@ class MTFMasterBuilder:
 
         candidates = [
             # 1. Target country-specific calibration workbook
+            self.base_dir / "Tools" / f"mtf_calibration_{cname}.xlsx",
+            self.base_dir / "Tools" / f"mtf_calibration_{iso3}.xlsx",
+            self.base_dir / f"MTF_{self.config.get('country', '')}_Calibration.xlsx",
             self.raw_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             self.base_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             Path(f"MTF_{cname.capitalize()}_Calibration.xlsx"),
@@ -291,6 +318,7 @@ class MTFMasterBuilder:
             Path(f"mtf_calibration_{iso3}.xlsx"),
             Path(f"mtf_calibration_{cname}.xlsx"),
             # 2. Project standard calibration workbook
+            self.base_dir / "Tools" / "mtf_calibration_standard.xlsx",
             self.base_dir / "config" / "mtf_calibration_standard.xlsx",
             self.raw_dir / "mtf_calibration_standard.xlsx",
             Path("mtf_calibration_standard.xlsx"),
@@ -1816,7 +1844,21 @@ class MTFMasterBuilder:
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         print(f"[*] Exporting compiled MTF Master dataset to: {output_path.resolve()}...")
-        self.df_master.to_stata(output_path, write_index=False, version=118)
+        # Keep the survey's own region (admin-1) value labels so downstream steps take region
+        # names from the data instead of a hard-coded country list.
+        vlabels = {}
+        try:
+            f_admin = self._resolve_file("admin_info")
+            if f_admin is not None and "SEC_A_Q01" in self.df_master.columns:
+                with pd.io.stata.StataReader(f_admin) as rd:
+                    rd.read(convert_categoricals=False)
+                    lab = rd.value_labels().get("SEC_A_Q01")
+                if lab:
+                    vlabels["SEC_A_Q01"] = {int(k): str(v)[:80] for k, v in lab.items()}
+        except Exception as lab_err:
+            print(f"[!] Could not carry region value labels into the master dataset: {lab_err}")
+        self.df_master.to_stata(output_path, write_index=False, version=118,
+                                value_labels=vlabels if vlabels else None)
         print(f"✓ Successfully wrote {len(self.df_master):,} rows and {len(self.df_master.columns):,} columns.")
         return output_path
 

@@ -621,7 +621,9 @@ class MTFEngine:
                     "MECS Access (%)": m_rate,
                     "MECS Access [95% CI]": f"{m_rate:.1f}%"
                 })
-                r_tag = re.sub(r"[^A-Z0-9]+", "_", r_name.upper()).strip("_")
+                import unicodedata
+                _ascii = unicodedata.normalize("NFKD", r_name).encode("ascii", "ignore").decode()
+                r_tag = re.sub(r"[^A-Z0-9]+", "_", _ascii.upper()).strip("_")
                 self.set_tok(f"REG_{r_tag}_ELEC", e_rate)
                 self.set_tok(f"REG_{r_tag}_GRID", g_rate)
                 self.set_tok(f"REG_{r_tag}_SOLAR", s_rate)

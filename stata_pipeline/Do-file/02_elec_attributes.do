@@ -351,11 +351,35 @@
 	*  Tier 2 = unaffordable (≥5%); Tier 5 = affordable (<5%)
 	*===========================================================================
 
-	* No default tariff: stop if the country tariff global is not defined
+	* Tariff source: (1) global tariff_per_kwh (set by 00_country_globals.do / sync_config.py), else
+	*               (2) sheet National_Tariff_Benchmark of the country calibration workbook,
+	*                   matched on $country_iso3. There is NO default tariff.
 	if "$tariff_per_kwh" == "" {
-		di as error "tariff_per_kwh is not defined. Add the country to National_Tariff_Benchmark and run config/sync_config.py."
+		local cl = lower(subinstr(subinstr("$country", "-", "_", .), " ", "_", .))
+		foreach f in "$tools/mtf_calibration_`cl'.xlsx" "$user/Tools/mtf_calibration_`cl'.xlsx" ///
+				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
+			if "$tariff_per_kwh" == "" {
+				capture confirm file "`f'"
+				if !_rc {
+					preserve
+						capture import excel "`f'", sheet("National_Tariff_Benchmark") firstrow clear
+						if !_rc {
+							capture keep if upper(iso3) == upper("$country_iso3")
+							if !_rc & _N >= 1 {
+								global tariff_per_kwh = tariff_per_kwh_local[1]
+								global tariff_source "`f'"
+							}
+						}
+					restore
+				}
+			}
+		}
+	}
+	if "$tariff_per_kwh" == "" {
+		di as error "No electricity tariff for $country_iso3: add a row to National_Tariff_Benchmark in the country calibration workbook (or define global tariff_per_kwh)."
 		exit 198
 	}
+	di " Affordability tariff: $tariff_per_kwh local currency/kWh (source: $tariff_source)"
 	local tariff_avg = $tariff_per_kwh   // local currency per kWh
 
 	gen elec_cost_365kwh = `tariff_avg' * 365

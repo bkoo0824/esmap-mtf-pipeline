@@ -271,6 +271,7 @@ def load_values(
     stata_candidates = [
         json_path.parent / "mtf_report_values_merged.json",
         json_path.parent / "mtf_report_values_stata.json",
+        json_path.parent / "mtf_report_values_py.json",   # Python-engine JSON of the same run (fills gaps only)
     ]
     # DATA INTEGRITY: only companion files that sit NEXT TO this run's JSON are merged.
     # Reference / example / parent-folder JSON files (e.g. the Guinea-Bissau reference)
@@ -280,9 +281,12 @@ def load_values(
             try:
                 with open(sc, encoding="utf-8-sig") as sf:
                     sc_data = json.load(sf)
+                _added = 0
                 for sk, sv in sc_data.items():
                     if sk not in raw or raw[sk] is None or str(raw[sk]).strip() == "":
                         raw[sk] = sv
+                        _added += 1
+                print(f"[info] Companion JSON {sc.name}: filled {_added} indicator(s) missing from {json_path.name}")
             except Exception:
                 pass
 
