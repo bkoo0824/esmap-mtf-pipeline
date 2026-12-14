@@ -106,15 +106,10 @@ if !_rc {
     do "$scripts/00_country_globals.do"
 }
 else {
-    * Default parameters if 00_country_globals.do is absent
-    global country          "Guinea-Bissau"
-    global country_iso3     "GNB"
-    global survey_year      2024
-    global master_dta       "MTF_2024_HH_Guinea-Bissau_Master.dta"
-    global currency         "XOF"
-    global usd_rate         605.0
-    global lifeline_tariff  128.0
-    global basic_kwh_bundle 365.0
+    di as error "00_country_globals.do not found in $scripts."
+    di as error "Edit config/country_config.yaml and run: python config/sync_config.py"
+    di as error "No default country is assumed."
+    exit 601
 }
 
 * Toggles

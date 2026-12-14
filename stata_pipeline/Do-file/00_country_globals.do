@@ -8,9 +8,11 @@ global country_iso3     "GNB"
 global survey_year      2024
 global master_dta       "MTF_2024_HH_Guinea-Bissau_Master.dta"
 global currency         "XOF"
-global usd_rate         605.0
-global lifeline_tariff  128.0
-global basic_kwh_bundle 365.0
+
+* Electricity tariff (local currency / kWh) from the calibration workbook, National_Tariff_Benchmark
+global tariff_per_kwh   128.0
+global tariff_currency  "XOF"
+global tariff_utility   "EAGB"
 
 * Raw Module Filenames
 global fn_admin_info    "admin_info.dta"

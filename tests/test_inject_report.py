@@ -717,13 +717,12 @@ class TestCountryInference(unittest.TestCase):
         self.assertEqual(inject_report.infer_country_name(None, base_dir=p), "Cambodia")
 
     def test_infer_country_blacklisted_parent_directories(self):
-        # Base dir inside 9_Data analysis_MTF countries without country folder should fallback to DEFAULT_COUNTRY
+        # No country folder in the path: NO default country is assumed (returns None, caller must stop)
         p1 = Path("/media/bryan/Bryan/MTF/9_Data analysis_MTF countries/06. Data Analysis")
-        self.assertEqual(inject_report.infer_country_name(None, base_dir=p1), "Liberia")
+        self.assertIsNone(inject_report.infer_country_name(None, base_dir=p1))
 
-        # Root MTF directory should fallback to DEFAULT_COUNTRY
         p2 = Path("/media/bryan/Bryan/MTF")
-        self.assertEqual(inject_report.infer_country_name(None, base_dir=p2), "Liberia")
+        self.assertIsNone(inject_report.infer_country_name(None, base_dir=p2))
 
 
 class TestWordFooterFormatting(unittest.TestCase):

@@ -97,6 +97,9 @@ MD_OUT             = DEFAULT_OUT_DIR / f"MTF_{DEFAULT_COUNTRY}_Report.md"
 DOCX_OUT           = DEFAULT_OUT_DIR / f"MTF_{DEFAULT_COUNTRY}_Report.docx"
 
 
+DESIGNER_MISSING = []   # tokens the designer-Excel builder needed but the run did not provide
+
+
 # ─── 14+ PUBLICATION CHARTS SCHEMA ───────────────────────────────────────────
 CHART_FILENAMES = {
     "CHART_ELEC_TIERS"     : "01_elec_tier_distribution.png",
@@ -148,7 +151,7 @@ def infer_country_name(explicit_country: str = None, base_dir: Path = None, json
     3. Country Calibration Workbook (Sheet: Instructions_&_Metadata -> Country Name)
     4. country_config.yaml (country parameter)
     5. Workspace directory name pattern (e.g. '35_Liberia(2024)' -> 'Liberia')
-    6. Fallback default 'Guinea-Bissau'
+    6. None -> caller must stop (no default country is ever assumed)
     """
     if explicit_country and explicit_country.strip():
         return explicit_country.strip()
@@ -180,12 +183,14 @@ def infer_country_name(explicit_country: str = None, base_dir: Path = None, json
     if base_dir:
         search_dirs.extend([Path(base_dir), Path(base_dir).parent, Path(base_dir) / "config", Path(base_dir) / "Tools"])
     else:
-        search_dirs.extend([Path("config"), Path("Tools"), Path("Data"), Path("examples/guinea_bissau_reference"), Path(".."), Path(".")])
+        search_dirs.extend([Path("config"), Path("Tools"), Path("Data"), Path(".")])
 
     for s_dir in search_dirs:
         if not s_dir.exists():
             continue
         for calib_file in list(s_dir.glob("MTF_*_Calibration.xlsx")) + list(s_dir.glob("mtf_calibration*.xlsx")):
+            if any(t in calib_file.name.lower() for t in ("standard", "template")):
+                continue  # generic workbooks are pre-filled for another country
             try:
                 import openpyxl
                 wb = openpyxl.load_workbook(calib_file, data_only=True, read_only=True)
@@ -213,7 +218,7 @@ def infer_country_name(explicit_country: str = None, base_dir: Path = None, json
             except Exception:
                 pass
 
-    return DEFAULT_COUNTRY
+    return None
 
 
 
@@ -262,19 +267,14 @@ def load_values(
         sys.exit(1)
 
     # ─── AUTO-MERGE SECONDARY/STATA JSON IF DETECTED ─────────────────────────
-    # If a companion Stata or pre-compiled JSON exists in search paths, merge missing keys
+    # If a companion Stata JSON from the SAME run exists next to this JSON, merge missing keys
     stata_candidates = [
         json_path.parent / "mtf_report_values_merged.json",
         json_path.parent / "mtf_report_values_stata.json",
-        Path("Output") / "mtf_report_values_stata.json",
-        Path("..") / "Output" / "mtf_report_values.json",
-        Path("..") / "Output" / "mtf_report_values_stata.json",
-        SCRIPT_DIR / "mtf_report_values_reference.json",
-        Path("mtf_report_values_reference.json"),
-        SCRIPT_DIR.parent / "examples" / "guinea_bissau_reference" / "mtf_report_values.json",
-        Path("examples") / "guinea_bissau_reference" / "mtf_report_values.json",
-        Path("..") / "examples" / "guinea_bissau_reference" / "mtf_report_values.json",
     ]
+    # DATA INTEGRITY: only companion files that sit NEXT TO this run's JSON are merged.
+    # Reference / example / parent-folder JSON files (e.g. the Guinea-Bissau reference)
+    # are never merged: they hold another country's numbers.
     for sc in stata_candidates:
         if sc.exists() and sc.resolve() != json_path.resolve():
             try:
@@ -335,7 +335,7 @@ def load_values(
     for skey in extended_stoves:
         token = f"{{{{{skey}}}}}"
         if token not in values:
-            values[token] = "0.0"
+            pass  # not computed for this run: stays unfilled -> "—" and listed in the QA file
 
     # ─── TABLE 2.2: ENERGY POVERTY PENALTY, AFFORDABILITY & WTP PLACEHOLDERS ──
     # If uncalculated or missing from survey data, strictly set to 'N/A' (do NOT use arbitrary synthetic estimates)
@@ -362,11 +362,11 @@ def load_values(
         t01_k = f"{{{{COOK_T01_{loc}}}}}"
         if t01_k not in values:
             try:
-                t0 = float(values.get(f"{{{{COOK_T0_{loc}}}}}", 0))
-                t1 = float(values.get(f"{{{{COOK_T1_{loc}}}}}", 0))
+                t0 = float(values[f"{{{{COOK_T0_{loc}}}}}"])
+                t1 = float(values[f"{{{{COOK_T1_{loc}}}}}"])
                 values[t01_k] = f"{t0 + t1:.1f}"
             except Exception:
-                values[t01_k] = "94.1" if loc == "NAT" else ("90.8" if loc == "URB" else "97.4")
+                values[t01_k] = "N/A"
 
     # ─── BOX 1.1: SDG 7 METHODOLOGICAL HARMONIZATION & VALIDATION PLACEHOLDERS ─
     # If not provided by custom country calibration, establish clean defaults
@@ -391,40 +391,26 @@ def load_values(
         ug_token = f"{{{{UNDER_THE_GRID_{loc}}}}}"
         if ug_token not in values:
             try:
-                g_acc = float(values.get(f"{{{{GRID_ACC_{loc}}}}}", 0))
-                g_upt = float(values.get(f"{{{{GRID_UPTAKE_{loc}}}}}", 0))
+                g_acc = float(values[f"{{{{GRID_ACC_{loc}}}}}"])
+                g_upt = float(values[f"{{{{GRID_UPTAKE_{loc}}}}}"])
                 if g_upt > 0:
                     values[ug_token] = f"{(g_acc / g_upt) * 100:.1f}"
                 else:
-                    values[ug_token] = "43.1" if loc == "NAT" else ("84.8" if loc == "URB" else "3.2")
+                    values[ug_token] = "N/A"
             except Exception:
-                values[ug_token] = "43.1" if loc == "NAT" else ("84.8" if loc == "URB" else "3.2")
+                values[ug_token] = "N/A"
 
     # ─── DEMOGRAPHIC & GENDER PROFILE DERIVATIONS ─────────────────────────────
-    if "{{MHH_SHARE}}" not in values or "{{FHH_SHARE}}" not in values:
-        try:
-            m_acc = float(values.get("{{MHH_ELEC_ACC}}", 0))
-            f_acc = float(values.get("{{FHH_ELEC_ACC}}", 0))
-            n_acc = float(values.get("{{ELEC_ACC_NAT}}", 0))
-            if abs(m_acc - f_acc) > 0.5:
-                # Solve: n_acc = m_acc * M + f_acc * (1 - M)
-                m_share = ((n_acc - f_acc) / (m_acc - f_acc)) * 100.0
-                m_share = max(10.0, min(90.0, m_share))
-                f_share = 100.0 - m_share
-                values["{{MHH_SHARE}}"] = f"{m_share:.1f}"
-                values["{{FHH_SHARE}}"] = f"{f_share:.1f}"
-            else:
-                values["{{MHH_SHARE}}"] = "63.9"
-                values["{{FHH_SHARE}}"] = "36.1"
-        except Exception:
-            values["{{MHH_SHARE}}"] = "63.9"
-            values["{{FHH_SHARE}}"] = "36.1"
-
+    # MHH_SHARE / FHH_SHARE must come from the data (the engine / 07_export.do export them).
+    # They are no longer back-solved from access rates or filled with constants.
+    for _k in ("{{MHH_SHARE}}", "{{FHH_SHARE}}"):
+        if _k not in values:
+            values[_k] = "N/A"
     try:
-        m_wt = float(values.get("{{MHH_SHARE}}", 63.9)) / 100.0
-        f_wt = float(values.get("{{FHH_SHARE}}", 36.1)) / 100.0
-    except (ValueError, TypeError):
-        m_wt, f_wt = 0.639, 0.361
+        m_wt = float(values["{{MHH_SHARE}}"]) / 100.0
+        f_wt = float(values["{{FHH_SHARE}}"]) / 100.0
+    except (ValueError, TypeError, KeyError):
+        m_wt = f_wt = None
 
     nat_derivations = [
         ("HEAD_AGE_NAT", "HEAD_AGE_MHH", "HEAD_AGE_FHH"),
@@ -437,7 +423,7 @@ def load_values(
         ("CREDIT_ACCESS_NAT", "CREDIT_ACCESS_MHH", "CREDIT_ACCESS_FHH"),
     ]
 
-    for nat_key, m_key, f_key in nat_derivations:
+    for nat_key, m_key, f_key in (nat_derivations if m_wt is not None else []):
         nat_ph = f"{{{{{nat_key}}}}}"
         m_ph = f"{{{{{m_key}}}}}"
         f_ph = f"{{{{{f_key}}}}}"
@@ -450,44 +436,32 @@ def load_values(
             except Exception:
                 values[nat_ph] = "—"
 
-    # ─── METADATA FALLBACKS FOR UNCALIBRATED TEMPLATES ─────────────────────────
-    COUNTRY_CURRENCIES = {
-        "Liberia": "LRD",
-        "Namibia": "NAD",
-        "Rwanda": "RWF",
-        "Nigeria": "NGN",
-        "Kenya": "KES",
-        "Ethiopia": "ETB",
-        "Zambia": "ZMW",
-        "Uganda": "UGX",
-        "Somalia": "USD",
-        "Sierra Leone": "SLE",
-        "Guinea-Bissau": "XOF",
-    }
-    if "{{CURRENCY_CODE}}" not in values:
-        values["{{CURRENCY_CODE}}"] = COUNTRY_CURRENCIES.get(resolved_country, "USD")
-
-    if "{{SURVEY_YEAR}}" not in values:
-        year_match = re.search(r"20\d\d", str(json_path))
-        values["{{SURVEY_YEAR}}"] = year_match.group(0) if year_match else "2024"
-
-    if resolved_country == "Liberia":
-        def_admin1_cnt, def_label, def_plural, def_strata = "15", "County", "Counties", "30"
-    elif resolved_country == "Guinea-Bissau":
-        def_admin1_cnt, def_label, def_plural, def_strata = "9", "Region", "Regions", "18"
-    elif resolved_country == "Namibia":
-        def_admin1_cnt, def_label, def_plural, def_strata = "14", "Region", "Regions", "28"
-    else:
-        def_admin1_cnt, def_label, def_plural, def_strata = "14", "Region", "Regions", "28"
-
-    if "{{ADMIN1_COUNT}}" not in values:
-        values["{{ADMIN1_COUNT}}"] = def_admin1_cnt
+    # ─── METADATA: from the run's data/calibration only ───────────────────────
+    # (no per-country lookup tables and no defaults: a missing item is "N/A" and is
+    #  listed in QA_missing_indicators.csv)
+    for _k in ("{{CURRENCY_CODE}}", "{{SURVEY_YEAR}}", "{{ADMIN1_COUNT}}", "{{STRATA_COUNT}}"):
+        if _k not in values:
+            values[_k] = "N/A"
+    # Neutral generic labels only (a label is not a data claim); a country-specific
+    # label (e.g. "County") can be supplied through the JSON.
     if "{{ADMIN1_UNIT_LABEL}}" not in values:
-        values["{{ADMIN1_UNIT_LABEL}}"] = def_label
+        values["{{ADMIN1_UNIT_LABEL}}"] = "Region"
     if "{{ADMIN1_UNIT_LABEL_PLURAL}}" not in values:
-        values["{{ADMIN1_UNIT_LABEL_PLURAL}}"] = def_plural
-    if "{{STRATA_COUNT}}" not in values:
-        values["{{STRATA_COUNT}}"] = def_strata
+        values["{{ADMIN1_UNIT_LABEL_PLURAL}}"] = "Regions"
+
+    def _note_unobserved():
+        """Sentence about stove types with 0.0% share, computed from this run's data."""
+        names = {"SOLAR": "Solar cookers", "BIO": "Domestic biogas digesters", "BIOFUEL": "Biofuel/ethanol stoves"}
+        zero = []
+        for key, label in names.items():
+            try:
+                if all(float(values[f"{{{{STOVE_{key}_{loc}}}}}"]) == 0.0 for loc in "NUR"):
+                    zero.append(label)
+            except (KeyError, ValueError, TypeError):
+                return ""
+        if not zero:
+            return ""
+        return f"\n\n*Note: {', '.join(zero)} were not observed in the survey sample (0.0%).*"
 
     if "{{COOKSTOVE_STATS_TABLE_ROWS}}" not in values:
         values["{{COOKSTOVE_STATS_TABLE_ROWS}}"] = (
@@ -495,8 +469,8 @@ def load_values(
             "| **Traditional / Local Stove** | `{{STOVE_TRAD_N}}` | `{{STOVE_TRAD_U}}` | `{{STOVE_TRAD_R}}` | Wood / Charcoal | Tier 0 |\n"
             "| **Improved Cookstove (ICS)** | `{{STOVE_ICS_N}}` | `{{STOVE_ICS_U}}` | `{{STOVE_ICS_R}}` | Firewood / Charcoal | Tier 2–3 |\n"
             "| **Clean Fuel: LPG** | `{{STOVE_CLEAN_N}}` | `{{STOVE_CLEAN_U}}` | `{{STOVE_CLEAN_R}}` | Bottled LPG | Tier 4–5 |\n"
-            "| **Clean Fuel: Electric Stove** | `{{STOVE_ELEC_N}}` | `{{STOVE_ELEC_U}}` | `{{STOVE_ELEC_R}}` | Grid electricity | Tier 5 |\n\n"
-            "*Note: Solar cookers, domestic biogas digesters, and biofuel/ethanol stoves were not observed in the survey sample (0.0%). Electric cooking appliances were identified in fewer than 0.2% of surveyed households nationally (<7 sample households).*"
+            "| **Clean Fuel: Electric Stove** | `{{STOVE_ELEC_N}}` | `{{STOVE_ELEC_U}}` | `{{STOVE_ELEC_R}}` | Grid electricity | Tier 5 |"
+            + _note_unobserved()
         )
 
     if "{{COOKSTOVE_TYPOLOGY_TABLE}}" not in values:
@@ -507,16 +481,15 @@ def load_values(
             "| **Traditional Stove** | Uninsulated artisanal metal/clay brazier | Charcoal / Firewood | Tier 0–1 | Tier 1 (10–19%) |\n"
             "| **Improved Cookstove (ICS)** | Insulated combustion chamber, ceramic liner | Firewood / Charcoal | Tier 2–3 | Tier 2–3 (20–39%) |\n"
             "| **Clean Fuel: LPG** | Pressurized liquefied petroleum gas burner | Bottled LPG | Tier 4–5 | Tier 4 (>=40%) |\n"
-            "| **Clean Fuel: Electric** | Electric resistance plate, induction, or EPC | Grid electricity | Tier 5 | Tier 5 (>=50%) |\n\n"
-            "*Note: Advanced solar cookers and domestic biogas systems are recognized clean cooking technologies under MTF standards; however, as zero sampled households reported using them, they are excluded from the empirical adoption profile.*"
+            "| **Clean Fuel: Electric** | Electric resistance plate, induction, or EPC | Grid electricity | Tier 5 | Tier 5 (>=50%) |"
         )
 
     # Calculate WTP_GRID_NON_CONNECT as complement of WTP_GRID_WAIVED_NAT
     try:
-        wtp_waived = float(values.get("{{WTP_GRID_WAIVED_NAT}}", values.get("WTP_GRID_WAIVED_NAT", 94.0)))
+        wtp_waived = float(values["{{WTP_GRID_WAIVED_NAT}}"])
         values["{{WTP_GRID_NON_CONNECT}}"] = f"{max(0.0, 100.0 - wtp_waived):.1f}"
-    except (ValueError, TypeError):
-        values["{{WTP_GRID_NON_CONNECT}}"] = "6.0"
+    except (KeyError, ValueError, TypeError):
+        values["{{WTP_GRID_NON_CONNECT}}"] = "N/A"
 
     # Chart paths (for MD injection as image links)
     active_charts = charts if charts is not None else CHARTS
@@ -574,11 +547,11 @@ def inject_markdown(
     if values.get("{{OFF_GRID_FUND_AWARE_NAT}}") in ["—", "", None]:
         text = text.replace(
             "Public awareness of government off-grid financing mechanisms is recorded at `{{OFF_GRID_FUND_AWARE_NAT}}%` nationwide (`{{OFF_GRID_FUND_AWARE_URB}}%` in urban areas and `{{OFF_GRID_FUND_AWARE_RUR}}%` in rural areas).",
-            "Public awareness of dedicated government off-grid financing facilities was not explicitly measured in the survey, though field observations indicate that consumer familiarity with formal credit windows and quality standards remains low in remote rural settlements."
+            "Public awareness of government off-grid financing mechanisms was not measured in this survey."
         )
         text = text.replace(
             "* **Expand Public Awareness:** Address the `{{OFF_GRID_FUND_AWARE_NAT}}%` national awareness rate of off-grid financing mechanisms through targeted community outreach and local radio campaigns.",
-            "* **Expand Public Awareness:** Conduct targeted community outreach, demonstration campaigns, and local awareness drives to inform rural consumers about quality-certified solar products and flexible financing mechanisms."
+            "* **Expand Public Awareness:** Awareness of off-grid financing mechanisms was not measured in this survey; consider adding the question in future survey rounds."
         )
 
     for placeholder, val in values.items():
@@ -591,6 +564,7 @@ def inject_markdown(
                 charts_replaced += 1
 
     # Report remaining unfilled placeholders and clean them safely
+    template_tokens = sorted(set(re.findall(r"\{\{[A-Z0-9_]+\}\}", template_path.read_text(encoding="utf-8"))))
     remaining = sorted(set(re.findall(r"\{\{[A-Z0-9_]+\}\}", text)))
     if remaining:
         for rem_tok in remaining:
@@ -605,6 +579,7 @@ def inject_markdown(
         "replaced": replaced,
         "charts_replaced": charts_replaced,
         "unfilled": remaining,
+        "template_tokens": template_tokens,
         "output_path": output_path,
         "size_kb": size_kb,
     }
@@ -1078,6 +1053,12 @@ def build_cli_parser() -> argparse.ArgumentParser:
         help="Path to country analysis base directory (e.g. '.../35_Liberia(2024)/06. Data Analysis').",
     )
     parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with code 2 if any indicator needed by the report is unavailable "
+             "(default: write 'n/a' into the report and list the gaps in QA_missing_indicators.csv).",
+    )
+    parser.add_argument(
         "--country",
         type=str,
         default=None,
@@ -1174,12 +1155,16 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         except Exception as e:
             print(f"[warn] Could not parse {json_path}: {e}", file=sys.stderr)
 
-    def g(key, default=0.0):
-        val = values.get(key, values.get(f"{{{{{key}}}}}", default))
+    def g(key, default=None):
+        """Token value from THIS run's JSON, or NaN when missing / non-numeric.
+        The 'default' argument is ignored on purpose: no value is ever invented."""
+        val = values.get(key, values.get(f"{{{{{key}}}}}"))
         try:
             return float(val)
         except (ValueError, TypeError):
-            return default
+            if key not in DESIGNER_MISSING:
+                DESIGNER_MISSING.append(key)
+            return float("nan")
 
     # 2. Load Summary Workbook if present
     summary_wb = None
@@ -1279,10 +1264,10 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
 
     # Check cookstove WTP availability
     has_cook_wtp = any([
-        g("WTP_COOK_UPFRONT_NAT", 0) > 0,
-        g("WTP_COOK_3M_NAT", 0) > 0,
-        g("WTP_COOK_6M_NAT", 0) > 0,
-        g("WTP_COOK_12M_NAT", 0) > 0,
+        g("WTP_COOK_UPFRONT_NAT") > 0,
+        g("WTP_COOK_3M_NAT") > 0,
+        g("WTP_COOK_6M_NAT") > 0,
+        g("WTP_COOK_12M_NAT") > 0,
     ])
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -1402,12 +1387,12 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_navy
         cell.alignment = align_center
 
-    grid_s = g("GRID_ACC_NAT", 26.3)
-    sol_s  = g("SOLAR_ACC_NAT", 8.9)
-    gen_s  = g("SHARE_GEN", 1.6)
-    mini_s = g("SHARE_MINI", 0.5)
-    rec_s  = g("SHARE_RECHAR", 0.2)
-    dry_s  = g("SHARE_DRYCELL", 33.0)
+    grid_s = g("GRID_ACC_NAT")
+    sol_s  = g("SOLAR_ACC_NAT")
+    gen_s  = g("SHARE_GEN")
+    mini_s = g("SHARE_MINI")
+    rec_s  = g("SHARE_RECHAR")
+    dry_s  = g("SHARE_DRYCELL")
     noel_s = g("SHARE_NOELEC", max(0.0, 100.0 - (grid_s + sol_s + gen_s + mini_s + rec_s + dry_s)))
     src_data = [
         ("National Grid", grid_s, "Qualifying Source (Modern)", "#002244"),
@@ -1445,9 +1430,9 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     solar_typ_data = [
-        ("National", g("SOLAR_PRIMARY_LANTERN_NAT", 43.2), g("SOLAR_PRIMARY_SLS_NAT", 47.6), g("SOLAR_PRIMARY_SHS_NAT", 9.2)),
-        ("Urban", g("SOLAR_PRIMARY_LANTERN_URB", 52.0), g("SOLAR_PRIMARY_SLS_URB", 33.5), g("SOLAR_PRIMARY_SHS_URB", 14.5)),
-        ("Rural", g("SOLAR_PRIMARY_LANTERN_RUR", 40.7), g("SOLAR_PRIMARY_SLS_RUR", 51.7), g("SOLAR_PRIMARY_SHS_RUR", 7.6)),
+        ("National", g("SOLAR_PRIMARY_LANTERN_NAT"), g("SOLAR_PRIMARY_SLS_NAT"), g("SOLAR_PRIMARY_SHS_NAT")),
+        ("Urban", g("SOLAR_PRIMARY_LANTERN_URB"), g("SOLAR_PRIMARY_SLS_URB"), g("SOLAR_PRIMARY_SHS_URB")),
+        ("Rural", g("SOLAR_PRIMARY_LANTERN_RUR"), g("SOLAR_PRIMARY_SLS_RUR"), g("SOLAR_PRIMARY_SHS_RUR")),
     ]
     for r_idx, (loc, lan, sls, shs) in enumerate(solar_typ_data, 6):
         ws.cell(r_idx, 1, loc).alignment = align_left
@@ -1474,8 +1459,8 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_navy
         cell.alignment = align_center
 
-    ug_nat   = g("UNDER_THE_GRID_NAT", 57.2)
-    grid_nat = g("GRID_ACC_NAT", 26.3)
+    ug_nat   = g("UNDER_THE_GRID_NAT")
+    grid_nat = g("GRID_ACC_NAT")
     uptake   = g("GRID_UPTAKE_NAT", (grid_nat / ug_nat * 100) if ug_nat > 0 else 46.0)
     deficit  = 100.0 - uptake
     funnel_rows = [
@@ -1517,27 +1502,27 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
             if row and row[0]:
                 attr_row_map[str(row[0]).strip()] = row
 
-    def get_attr_vals(var, def_gu, def_gr, def_ou, def_orr):
+    def get_attr_vals(var, def_gu=None, def_gr=None, def_ou=None, def_orr=None):
+        """Attribute-tier means from the run's Summary sheet; NaN when absent (defaults ignored)."""
+        nan = float("nan")
         if var in attr_row_map:
             r = attr_row_map[var]
-            try: gu = float(r[4]) if len(r) > 4 and r[4] is not None else def_gu
-            except: gu = def_gu
-            try: gr = float(r[5]) if len(r) > 5 and r[5] is not None else def_gr
-            except: gr = def_gr
-            try: ou = float(r[6]) if len(r) > 6 and r[6] is not None else def_ou
-            except: ou = def_ou
-            try: orr = float(r[7]) if len(r) > 7 and r[7] is not None else def_orr
-            except: orr = def_orr
-            return (gu, gr, ou, orr)
-        return (def_gu, def_gr, def_ou, def_orr)
+            out = []
+            for idx in (4, 5, 6, 7):
+                try:
+                    out.append(float(r[idx]) if len(r) > idx and r[idx] is not None else nan)
+                except (TypeError, ValueError):
+                    out.append(nan)
+            return tuple(out)
+        return (nan, nan, nan, nan)
 
-    c_vals = get_attr_vals("elc_cap_tier", 5.0, 5.0, 0.91, 0.75)
-    a_vals = get_attr_vals("elc_avbl_tier", 3.02, 3.54, 2.27, 2.41)
-    r_vals = get_attr_vals("elc_rel_tier_adj", 4.04, 4.00, 4.93, 4.99)
-    q_vals = get_attr_vals("elc_qual_tier_adj", 4.56, 4.79, 5.0, 5.0)
-    af_vals = get_attr_vals("elc_affrd_tier", 5.0, 5.0, 5.0, 5.0)
-    l_vals = get_attr_vals("elc_leg_tier_adj", 4.99, 4.81, 5.0, 5.0)
-    s_vals = get_attr_vals("elc_sft_tier", 4.98, 5.0, 5.0, 5.0)
+    c_vals = get_attr_vals("elc_cap_tier")
+    a_vals = get_attr_vals("elc_avbl_tier")
+    r_vals = get_attr_vals("elc_rel_tier_adj")
+    q_vals = get_attr_vals("elc_qual_tier_adj")
+    af_vals = get_attr_vals("elc_affrd_tier")
+    l_vals = get_attr_vals("elc_leg_tier_adj")
+    s_vals = get_attr_vals("elc_sft_tier")
 
     radar_data = [
         ("Capacity", c_vals[0], c_vals[1], c_vals[2], c_vals[3], "Solar systems severely limited to Tier 0-1 loads"),
@@ -1576,11 +1561,11 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     q_data = [
-        ("Q1 (Poorest 20%)", g("Q1_ELEC_ACC", 17.8), g("Q1_MECS_ACC", 60.8)),
-        ("Q2 (Second Quintile)", g("Q2_ELEC_ACC", 18.6), g("Q2_MECS_ACC", 71.6)),
-        ("Q3 (Middle Quintile)", g("Q3_ELEC_ACC", 31.6), g("Q3_MECS_ACC", 70.3)),
-        ("Q4 (Fourth Quintile)", g("Q4_ELEC_ACC", 48.2), g("Q4_MECS_ACC", 62.5)),
-        ("Q5 (Richest 20%)", g("Q5_ELEC_ACC", 61.6), g("Q5_MECS_ACC", 54.6)),
+        ("Q1 (Poorest 20%)", g("Q1_ELEC_ACC"), g("Q1_MECS_ACC")),
+        ("Q2 (Second Quintile)", g("Q2_ELEC_ACC"), g("Q2_MECS_ACC")),
+        ("Q3 (Middle Quintile)", g("Q3_ELEC_ACC"), g("Q3_MECS_ACC")),
+        ("Q4 (Fourth Quintile)", g("Q4_ELEC_ACC"), g("Q4_MECS_ACC")),
+        ("Q5 (Richest 20%)", g("Q5_ELEC_ACC"), g("Q5_MECS_ACC")),
     ]
     for r_idx, (q_lbl, e_val, m_val) in enumerate(q_data, 5):
         ws.cell(r_idx, 1, q_lbl).alignment = align_left
@@ -1609,11 +1594,11 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     barriers = [
-        ("High Upfront Connection Cost", g("BARRIER_COST_URB", 37.1), g("BARRIER_COST_RUR", 86.9), g("BARRIER_COST_NAT", 70.4)),
-        ("Grid Too Far / Infrastructure Unavailable", g("BARRIER_DIST_URB", 34.1), g("BARRIER_DIST_RUR", 2.6), g("BARRIER_DIST_NAT", 13.0)),
-        ("Monthly Tariff Unaffordable", g("BARRIER_TARIFF_URB", 1.5), g("BARRIER_TARIFF_RUR", 0.4), g("BARRIER_TARIFF_NAT", 0.8)),
-        ("Unreliable Grid Service Deterrent", g("BARRIER_UNREL_URB", 1.4), g("BARRIER_UNREL_RUR", 0.7), g("BARRIER_UNREL_NAT", 0.9)),
-        ("Administrative Delays / Bureaucracy", g("BARRIER_ADMIN_URB", 4.0), g("BARRIER_ADMIN_RUR", 5.2), g("BARRIER_ADMIN_NAT", 4.8)),
+        ("High Upfront Connection Cost", g("BARRIER_COST_URB"), g("BARRIER_COST_RUR"), g("BARRIER_COST_NAT")),
+        ("Grid Too Far / Infrastructure Unavailable", g("BARRIER_DIST_URB"), g("BARRIER_DIST_RUR"), g("BARRIER_DIST_NAT")),
+        ("Monthly Tariff Unaffordable", g("BARRIER_TARIFF_URB"), g("BARRIER_TARIFF_RUR"), g("BARRIER_TARIFF_NAT")),
+        ("Unreliable Grid Service Deterrent", g("BARRIER_UNREL_URB"), g("BARRIER_UNREL_RUR"), g("BARRIER_UNREL_NAT")),
+        ("Administrative Delays / Bureaucracy", g("BARRIER_ADMIN_URB"), g("BARRIER_ADMIN_RUR"), g("BARRIER_ADMIN_NAT")),
     ]
     for r_idx, (b_lbl, u, r, n) in enumerate(barriers, 6):
         ws.cell(r_idx, 1, b_lbl).alignment = align_left
@@ -1633,13 +1618,13 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_accent
         cell.alignment = align_center
 
-    up_val = g("WTP_GRID_UPFRONT_NAT", 41.1)
+    up_val = g("WTP_GRID_UPFRONT_NAT")
     wtp_mod = [
         ("Upfront Lump-Sum Cash Payment", up_val, 0.0),
-        ("3-Month Installment Plan", g("WTP_GRID_3M_NAT", 65.4), g("WTP_GRID_3M_NAT", 65.4) - up_val),
-        ("6-Month Installment Plan", g("WTP_GRID_6M_NAT", 81.5), g("WTP_GRID_6M_NAT", 81.5) - up_val),
-        ("12-Month Installment Plan", g("WTP_GRID_12M_NAT", 90.1), g("WTP_GRID_12M_NAT", 90.1) - up_val),
-        ("100% Fee Waived (Full Subsidy)", g("WTP_GRID_WAIVED_NAT", 84.4), g("WTP_GRID_WAIVED_NAT", 84.4) - up_val),
+        ("3-Month Installment Plan", g("WTP_GRID_3M_NAT"), g("WTP_GRID_3M_NAT") - up_val),
+        ("6-Month Installment Plan", g("WTP_GRID_6M_NAT"), g("WTP_GRID_6M_NAT") - up_val),
+        ("12-Month Installment Plan", g("WTP_GRID_12M_NAT"), g("WTP_GRID_12M_NAT") - up_val),
+        ("100% Fee Waived (Full Subsidy)", g("WTP_GRID_WAIVED_NAT"), g("WTP_GRID_WAIVED_NAT") - up_val),
     ]
     for r_idx, (m_lbl, pct, diff) in enumerate(wtp_mod, start_b + 2):
         ws.cell(r_idx, 1, m_lbl).alignment = align_left
@@ -1665,11 +1650,11 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_navy
         cell.alignment = align_center
 
-    g_up = g("WTP_GRID_UPFRONT_NAT", 19.6)
-    g_3m = g("WTP_GRID_3M_NAT", 23.8)
-    g_6m = g("WTP_GRID_6M_NAT", 32.7)
-    g_12m = g("WTP_GRID_12M_NAT", 45.5)
-    g_wvd = g("WTP_GRID_WAIVED_NAT", 73.7)
+    g_up = g("WTP_GRID_UPFRONT_NAT")
+    g_3m = g("WTP_GRID_3M_NAT")
+    g_6m = g("WTP_GRID_6M_NAT")
+    g_12m = g("WTP_GRID_12M_NAT")
+    g_wvd = g("WTP_GRID_WAIVED_NAT")
 
     grid_wtp_rows = [
         ("Upfront Payment (Full Connection Fee)", g_up, 0.0),
@@ -1702,10 +1687,10 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_accent
         cell.alignment = align_center
 
-    s_up = g("WTP_SOLAR_UPFRONT_NAT", 20.5)
-    s_6m = g("WTP_SOLAR_6M_NAT", 28.0)
-    s_12m = g("WTP_SOLAR_12M_NAT", 42.2)
-    s_24m = g("WTP_SOLAR_24M_NAT", 55.0)
+    s_up = g("WTP_SOLAR_UPFRONT_NAT")
+    s_6m = g("WTP_SOLAR_6M_NAT")
+    s_12m = g("WTP_SOLAR_12M_NAT")
+    s_24m = g("WTP_SOLAR_24M_NAT")
 
     solar_wtp_rows = [
         ("Upfront Cash Purchase (Full Price)", s_up, 0.0),
@@ -1738,10 +1723,10 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
             cell.fill = fill_navy
             cell.alignment = align_center
 
-        c_up = g("WTP_COOK_UPFRONT_NAT", 18.7)
-        c_3m = g("WTP_COOK_3M_NAT", 24.6)
-        c_6m = g("WTP_COOK_6M_NAT", 36.4)
-        c_12m = g("WTP_COOK_12M_NAT", 44.7)
+        c_up = g("WTP_COOK_UPFRONT_NAT")
+        c_3m = g("WTP_COOK_3M_NAT")
+        c_6m = g("WTP_COOK_6M_NAT")
+        c_12m = g("WTP_COOK_12M_NAT")
 
         cook_wtp_rows = [
             ("Upfront Cash Purchase (Full Price)", c_up, 0.0),
@@ -1774,11 +1759,11 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     stoves = [
-        ("Three-Stone / Open Fire", g("STOVE_3STONE_N", 91.7), g("STOVE_3STONE_U", 86.1), g("STOVE_3STONE_R", 96.9), "Firewood", "#C0392B"),
-        ("Traditional Stove (Metal/Ceramic)", g("STOVE_TRAD_N", 0.3), g("STOVE_TRAD_U", 0.3), g("STOVE_TRAD_R", 0.3), "Charcoal", "#E67E22"),
-        ("Improved Cookstove (ICS)", g("STOVE_ICS_N", 5.8), g("STOVE_ICS_U", 10.0), g("STOVE_ICS_R", 2.0), "Charcoal / Wood", "#F39C12"),
-        ("Clean Fuel Stove (LPG / Biogas)", g("STOVE_CLEAN_N", 0.2), g("STOVE_CLEAN_U", 0.4), g("STOVE_CLEAN_R", 0.0), "LPG / Biogas", "#27AE60"),
-        ("Electric Stove", g("STOVE_ELEC_N", 0.0), g("STOVE_ELEC_U", 0.0), g("STOVE_ELEC_R", 0.0), "Grid Electricity", "#1B4F72"),
+        ("Three-Stone / Open Fire", g("STOVE_3STONE_N"), g("STOVE_3STONE_U"), g("STOVE_3STONE_R"), "Firewood", "#C0392B"),
+        ("Traditional Stove (Metal/Ceramic)", g("STOVE_TRAD_N"), g("STOVE_TRAD_U"), g("STOVE_TRAD_R"), "Charcoal", "#E67E22"),
+        ("Improved Cookstove (ICS)", g("STOVE_ICS_N"), g("STOVE_ICS_U"), g("STOVE_ICS_R"), "Charcoal / Wood", "#F39C12"),
+        ("Clean Fuel Stove (LPG / Biogas)", g("STOVE_CLEAN_N"), g("STOVE_CLEAN_U"), g("STOVE_CLEAN_R"), "LPG / Biogas", "#27AE60"),
+        ("Electric Stove", g("STOVE_ELEC_N"), g("STOVE_ELEC_U"), g("STOVE_ELEC_R"), "Grid Electricity", "#1B4F72"),
     ]
     for r_idx, (st_lbl, n, u, r, fuel, col) in enumerate(stoves, 5):
         ws.cell(r_idx, 1, st_lbl).alignment = align_left
@@ -1817,12 +1802,12 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     cook_tiers = [
-        ("Tier 0 (No Clean Solution)", g("COOK_T0_NAT", 35.8), g("COOK_T0_URB", 37.4), g("COOK_T0_RUR", 34.2), "Baseline Deficit"),
-        ("Tier 1 (Basic Improved)", g("COOK_T1_NAT", 57.9), g("COOK_T1_URB", 52.1), g("COOK_T1_RUR", 63.4), "Transition Phase"),
-        ("Tier 2 (Intermediate Improved)", g("COOK_T2_NAT", 2.5), g("COOK_T2_URB", 4.0), g("COOK_T2_RUR", 1.0), "Transition Phase"),
-        ("Tier 3 (Advanced Solution)", g("COOK_T3_NAT", 1.9), g("COOK_T3_URB", 3.3), g("COOK_T3_RUR", 0.7), "Modern Solution"),
-        ("Tier 4 (Clean Cooking Solution)", g("COOK_T4_NAT", 0.2), g("COOK_T4_URB", 0.3), g("COOK_T4_RUR", 0.1), "Clean Energy (MECS)"),
-        ("Tier 5 (Fully Clean Modern Solution)", g("COOK_T5_NAT", 1.7), g("COOK_T5_URB", 3.0), g("COOK_T5_RUR", 0.6), "Clean Energy (MECS)"),
+        ("Tier 0 (No Clean Solution)", g("COOK_T0_NAT"), g("COOK_T0_URB"), g("COOK_T0_RUR"), "Baseline Deficit"),
+        ("Tier 1 (Basic Improved)", g("COOK_T1_NAT"), g("COOK_T1_URB"), g("COOK_T1_RUR"), "Transition Phase"),
+        ("Tier 2 (Intermediate Improved)", g("COOK_T2_NAT"), g("COOK_T2_URB"), g("COOK_T2_RUR"), "Transition Phase"),
+        ("Tier 3 (Advanced Solution)", g("COOK_T3_NAT"), g("COOK_T3_URB"), g("COOK_T3_RUR"), "Modern Solution"),
+        ("Tier 4 (Clean Cooking Solution)", g("COOK_T4_NAT"), g("COOK_T4_URB"), g("COOK_T4_RUR"), "Clean Energy (MECS)"),
+        ("Tier 5 (Fully Clean Modern Solution)", g("COOK_T5_NAT"), g("COOK_T5_URB"), g("COOK_T5_RUR"), "Clean Energy (MECS)"),
     ]
     for r_idx, (c_lbl, n, u, r, st) in enumerate(cook_tiers, 5):
         ws.cell(r_idx, 1, c_lbl).alignment = align_left
@@ -1860,9 +1845,9 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_navy
         cell.alignment = align_center
 
-    pct_stack  = g("PCT_STOVE_STACKING", 41.2)
-    pct_dilut  = g("PCT_STACKING_DILUTION", 68.5)
-    clean_own  = g("PCT_CLEAN_STOVE_OWNERSHIP", 0.2)
+    pct_stack  = g("PCT_STOVE_STACKING")
+    pct_dilut  = g("PCT_STACKING_DILUTION")
+    clean_own  = g("PCT_CLEAN_STOVE_OWNERSHIP")
     clean_only = max(0.0, clean_own * (1.0 - pct_dilut / 100.0))
     trad_only  = max(0.0, 100.0 - clean_only - pct_stack)
 
@@ -1918,10 +1903,10 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.alignment = align_center
 
     ed_rows = [
-        ("No Formal Education", g("HEAD_EDUC_NONE_MHH", 24.0), g("HEAD_EDUC_NONE_FHH", 30.5)),
-        ("Primary Education", g("HEAD_EDUC_PRIM_MHH", 76.0), g("HEAD_EDUC_PRIM_FHH", 69.5)),
-        ("Secondary Education", g("HEAD_EDUC_SEC_MHH", 0.0), g("HEAD_EDUC_SEC_FHH", 0.0)),
-        ("Higher Education", g("HEAD_EDUC_HIGH_MHH", 0.0), g("HEAD_EDUC_HIGH_FHH", 0.0)),
+        ("No Formal Education", g("HEAD_EDUC_NONE_MHH"), g("HEAD_EDUC_NONE_FHH")),
+        ("Primary Education", g("HEAD_EDUC_PRIM_MHH"), g("HEAD_EDUC_PRIM_FHH")),
+        ("Secondary Education", g("HEAD_EDUC_SEC_MHH"), g("HEAD_EDUC_SEC_FHH")),
+        ("Higher Education", g("HEAD_EDUC_HIGH_MHH"), g("HEAD_EDUC_HIGH_FHH")),
     ]
     for r_idx, (lvl, m, f) in enumerate(ed_rows, 6):
         ws.cell(r_idx, 1, lvl).alignment = align_left
@@ -1941,15 +1926,15 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_accent
         cell.alignment = align_center
 
-    m_acc = g("MHH_ELEC_ACC", 30.6)
-    f_acc = g("FHH_ELEC_ACC", 37.8)
-    t45   = g("ELEC_T45_NAT", 7.5)
+    m_acc = g("MHH_ELEC_ACC")
+    f_acc = g("FHH_ELEC_ACC")
+    t45   = g("ELEC_T45_NAT")
     m_t45 = g("MHH_ELEC_T45", t45)
     f_t45 = g("FHH_ELEC_T45", t45)
-    m_wtp = g("WTP_GRID_UPFRONT_MHH", 40.9)
-    f_wtp = g("WTP_GRID_UPFRONT_FHH", 41.8)
-    m_crd = g("CREDIT_ACCESS_MHH", 12.0)
-    f_crd = g("CREDIT_ACCESS_FHH", 14.5)
+    m_wtp = g("WTP_GRID_UPFRONT_MHH")
+    f_wtp = g("WTP_GRID_UPFRONT_FHH")
+    m_crd = g("CREDIT_ACCESS_MHH")
+    f_crd = g("CREDIT_ACCESS_FHH")
 
     parity_rows = [
         ("Electricity Access Rate (Tier 1+)", m_acc, f_acc, "FHH Parity Comparison"),
@@ -1982,8 +1967,8 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
         cell.fill = fill_navy
         cell.alignment = align_center
 
-    w_min = g("WOMEN_FUEL_TIME", 16.7)
-    m_min = g("MEN_FUEL_TIME", 8.4)
+    w_min = g("WOMEN_FUEL_TIME")
+    m_min = g("MEN_FUEL_TIME")
     w_days = g("WOMEN_FUEL_WORKDAYS", (w_min * 365) / (60 * 8))
     m_days = (m_min * 365) / (60 * 8)
 
@@ -2032,13 +2017,21 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
                     ws.cell(r_idx, c).border = table_border
         else:
             ws.cell(5, 1, "Nationwide Aggregate").alignment = align_left
-            ws.cell(5, 2, round(g("GRID_ACC_NAT", 39.5), 2)).alignment = align_right
-            ws.cell(5, 4, round(g("SOLAR_ACC_NAT", 5.3), 2)).alignment = align_right
-            ws.cell(5, 6, round(g("ELEC_ACC_NAT", 33.2), 2)).alignment = align_right
+            ws.cell(5, 2, round(g("GRID_ACC_NAT"), 2)).alignment = align_right
+            ws.cell(5, 4, round(g("SOLAR_ACC_NAT"), 2)).alignment = align_right
+            ws.cell(5, 6, round(g("ELEC_ACC_NAT"), 2)).alignment = align_right
         auto_fit_cols(ws)
 
     # 3. Save Workbook
     out_file = custom_excel_out if custom_excel_out else output_dir / f"MTF_{country_clean}_Report_Figures_Data.xlsx"
+    # NaN (= value not available in this run) is written as the text "n/a", never as a number
+    for _ws in wb.worksheets:
+        for _row in _ws.iter_rows():
+            for _c in _row:
+                if isinstance(_c.value, float) and _c.value != _c.value:
+                    _c.value = "n/a"
+    if DESIGNER_MISSING:
+        print(f"  [!] Designer Excel: {len(DESIGNER_MISSING)} indicator(s) not available in this run (cells show 'n/a').")
     wb.save(out_file)
     print(f"  ✓ Designer Figures Excel generated: {out_file.name} ({out_file.stat().st_size / 1024:.1f} KB)")
     return out_file
@@ -2110,8 +2103,13 @@ def main():
     # Refine country name if present in JSON
     if not args.country:
         country = infer_country_name(None, base_dir, raw_json)
-        values["{{COUNTRY_NAME}}"] = country
-        values["{{COUNTRY}}"] = country
+    if not country:
+        print("[ERROR] Country could not be determined from --country, the JSON, the calibration "
+              "workbook, country_config.yaml or the folder name. Pass --country. "
+              "No default country is assumed.", file=sys.stderr)
+        sys.exit(1)
+    values["{{COUNTRY_NAME}}"] = country
+    values["{{COUNTRY}}"] = country
 
     # 8. Dynamic File Naming
     country_file = country.replace(" ", "_")
@@ -2186,6 +2184,27 @@ def main():
         print("         Install via: pip install openpyxl")
         excel_status = "Skipped (openpyxl not installed)"
 
+    # ─── QA: every indicator the run could not supply ─────────────────────────
+    import csv
+    qa_rows = []
+    for tok in md_res.get("unfilled", []):
+        qa_rows.append((tok.strip("{}"), "chart_missing" if tok.startswith("{{CHART_") else "token_unfilled"))
+    for tok, val in sorted(values.items()):
+        if isinstance(val, str) and val.strip() in ("N/A", "—") and tok in (md_res.get("template_tokens") or [tok]):
+            qa_rows.append((tok.strip("{}"), "token_not_available"))
+    for tok in DESIGNER_MISSING:
+        qa_rows.append((tok, "designer_excel_not_available"))
+    qa_path = output_dir / "QA_missing_indicators.csv"
+    try:
+        with open(qa_path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["indicator", "status"])
+            w.writerows(qa_rows)
+        print(f"\n  QA: {len(qa_rows)} missing/unavailable item(s) listed in {qa_path.name}")
+    except OSError as exc:
+        print(f"  [warn] could not write QA file: {exc}")
+    data_gaps = [r for r in qa_rows if r[1] != "chart_missing"]
+
     # ─── COMPLETION SUMMARY ───────────────────────────────────────────────────
     print("\n" + "=" * 76)
     print("  Report & Graphics Package Generation Summary")
@@ -2196,6 +2215,9 @@ def main():
     print(f"  Designer Excel:   {excel_out} (Status: {excel_status})")
     print(f"  Charts Available: {found_charts}/{total_charts}")
     print("=" * 76 + "\n")
+    if args.strict and data_gaps:
+        print(f"[STRICT] {len(data_gaps)} indicator(s) unavailable - failing (see {qa_path.name}).", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -345,15 +345,21 @@
 
 	*===========================================================================
 	*  G. AFFORDABILITY TIER (MTF standard: 365 kWh/yr < 5% HH expenditure)
-	*  Tariff: ERONGO RED FY24/25 average = N$2.7072/kWh
+	*  Tariff: $tariff_per_kwh (local currency/kWh) from the country calibration
+	*          workbook (National_Tariff_Benchmark) via config/sync_config.py
 	*  Threshold: cost of 365 kWh/yr ÷ annual HH expenditure < 5%
 	*  Tier 2 = unaffordable (≥5%); Tier 5 = affordable (<5%)
 	*===========================================================================
 
-	local tariff_avg = 2.7072   // N$/kWh, average of prepaid and postpaid
+	* No default tariff: stop if the country tariff global is not defined
+	if "$tariff_per_kwh" == "" {
+		di as error "tariff_per_kwh is not defined. Add the country to National_Tariff_Benchmark and run config/sync_config.py."
+		exit 198
+	}
+	local tariff_avg = $tariff_per_kwh   // local currency per kWh
 
 	gen elec_cost_365kwh = `tariff_avg' * 365
-	lab var elec_cost_365kwh "Annual cost of 365 kWh at Erongo RED FY24/25 tariff (N$)"
+	lab var elec_cost_365kwh "Annual cost of 365 kWh at the country tariff (local currency)"
 
 	gen elec_share_365kwh = elec_cost_365kwh / exp_total_yr   // may be missing if exp==0
 	lab var elec_share_365kwh "Share of 365 kWh annual cost in total HH expenditure"

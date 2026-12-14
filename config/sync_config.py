@@ -7,7 +7,35 @@ import sys
 from pathlib import Path
 import yaml
 
-def sync_config(config_yaml_path=None, output_do_path=None):
+REQUIRED_KEYS = ("country", "country_iso3", "survey_year", "master_dta", "currency")
+
+
+def read_tariff(calibration_path, iso3):
+    """Tariff (local currency per kWh) for iso3 from the workbook's National_Tariff_Benchmark sheet."""
+    import openpyxl
+    wb = openpyxl.load_workbook(calibration_path, data_only=True, read_only=True)
+    if "National_Tariff_Benchmark" not in wb.sheetnames:
+        return None
+    rows = list(wb["National_Tariff_Benchmark"].iter_rows(values_only=True))
+    if not rows:
+        return None
+    hdr = [str(h).strip() if h is not None else "" for h in rows[0]]
+    if "iso3" not in hdr or "tariff_per_kwh_local" not in hdr:
+        return None
+    i_iso, i_tf = hdr.index("iso3"), hdr.index("tariff_per_kwh_local")
+    i_cur = hdr.index("currency_code") if "currency_code" in hdr else None
+    i_utl = hdr.index("utility_name") if "utility_name" in hdr else None
+    for r in rows[1:]:
+        if r and r[i_iso] and str(r[i_iso]).strip().upper() == iso3.upper() and r[i_tf] is not None:
+            return {
+                "tariff": float(r[i_tf]),
+                "currency": str(r[i_cur]) if i_cur is not None and r[i_cur] else "",
+                "utility": str(r[i_utl]) if i_utl is not None and r[i_utl] else "",
+            }
+    return None
+
+
+def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=None):
     base_dir = Path(__file__).resolve().parent.parent
     if config_yaml_path is None:
         config_yaml_path = base_dir / "config" / "country_config.yaml"
@@ -26,20 +54,41 @@ def sync_config(config_yaml_path=None, output_do_path=None):
     with open(config_yaml_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
+    missing = [k for k in REQUIRED_KEYS if cfg.get(k) in (None, "")]
+    if missing:
+        print(f"❌ Error: country_config.yaml is missing required key(s): {', '.join(missing)}. "
+              "No defaults are assumed.")
+        sys.exit(1)
+
+    # Electricity tariff for the affordability tier: from the calibration workbook
+    # (National_Tariff_Benchmark, matched on iso3). No default tariff exists.
+    if calibration_path is None:
+        calibration_path = base_dir / "config" / "mtf_calibration_standard.xlsx"
+    calibration_path = Path(calibration_path)
+    tariff = None
+    if calibration_path.exists():
+        tariff = read_tariff(calibration_path, str(cfg["country_iso3"]))
+    if tariff is None:
+        print(f"❌ Error: no tariff for ISO3 '{cfg['country_iso3']}' in sheet National_Tariff_Benchmark of "
+              f"{calibration_path}. Add a row (iso3, currency_code, tariff_per_kwh_local) and re-run.")
+        sys.exit(1)
+
     lines = [
         "* ==============================================================================",
         "* Auto-generated from config/country_config.yaml by sync_config.py",
         "* DO NOT EDIT DIRECTLY. Edit config/country_config.yaml and re-run sync_config.py",
         "* ==============================================================================",
         "",
-        f'global country          "{cfg.get("country", "")}"',
-        f'global country_iso3     "{cfg.get("country_iso3", "")}"',
-        f'global survey_year      {cfg.get("survey_year", 2024)}',
-        f'global master_dta       "{cfg.get("master_dta", "")}"',
-        f'global currency         "{cfg.get("currency", "")}"',
-        f'global usd_rate         {cfg.get("usd_rate", 1.0)}',
-        f'global lifeline_tariff  {cfg.get("lifeline_tariff", 0.0)}',
-        f'global basic_kwh_bundle {cfg.get("basic_kwh_bundle", 365.0)}',
+        f'global country          "{cfg["country"]}"',
+        f'global country_iso3     "{cfg["country_iso3"]}"',
+        f'global survey_year      {cfg["survey_year"]}',
+        f'global master_dta       "{cfg["master_dta"]}"',
+        f'global currency         "{cfg["currency"]}"',
+        "",
+        "* Electricity tariff (local currency / kWh) from the calibration workbook, National_Tariff_Benchmark",
+        f'global tariff_per_kwh   {tariff["tariff"]}',
+        f'global tariff_currency  "{tariff["currency"]}"',
+        f'global tariff_utility   "{tariff["utility"]}"',
         ""
     ]
 
@@ -57,7 +106,13 @@ def sync_config(config_yaml_path=None, output_do_path=None):
         f.write("\n".join(lines) + "\n")
 
     print(f"✓ Successfully generated STATA globals: {output_do_path}")
-    print(f"  Country: {cfg.get('country')} ({cfg.get('country_iso3')}) | Currency: {cfg.get('currency')} | USD: {cfg.get('usd_rate')}")
+    print(f"  Country: {cfg['country']} ({cfg['country_iso3']}) | Currency: {cfg['currency']} | Tariff: {tariff['tariff']}/kWh")
 
 if __name__ == "__main__":
-    sync_config()
+    import argparse
+    ap = argparse.ArgumentParser(description="Sync country_config.yaml + calibration tariff to Stata globals.")
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--output", default=None)
+    ap.add_argument("--calibration", default=None, help="Country calibration workbook (default: config/mtf_calibration_standard.xlsx)")
+    a = ap.parse_args()
+    sync_config(a.config, a.output, a.calibration)

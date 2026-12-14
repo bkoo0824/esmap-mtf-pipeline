@@ -152,21 +152,18 @@ class MTFMasterBuilder:
                 
                 if cfg.get("country"):
                     c_name = cfg["country"]
-                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB"}
+                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB", "Mozambique": "MOZ", "Mali": "MLI", "Sierra Leone": "SLE", "Zambia": "ZMB", "Uganda": "UGA", "Somalia": "SOM"}
                     cfg["country_iso3"] = iso_map.get(c_name, c_name[:3].upper())
                     cfg["master_dta"] = f"MTF_2024_HH_{c_name}_Master.dta"
             except Exception as e:
                 pass
 
         if not cfg.get("country"):
-            cfg["country"] = "Guinea-Bissau"
-            cfg["country_iso3"] = "GNB"
-            cfg["survey_year"] = 2024
-            cfg["master_dta"] = "MTF_2024_HH_Guinea-Bissau_Master.dta"
-            cfg["currency"] = "XOF"
-            cfg["usd_rate"] = 605.0
-            cfg["lifeline_tariff"] = 128.0
-            cfg["basic_kwh_bundle"] = 365.0
+            raise ValueError(
+                "Country could not be determined (no country_config.yaml, no calibration workbook with a "
+                "Country Name, no 'country' column or recognisable file name). No default country is "
+                "assumed: add config/country_config.yaml or name the data file '<Country>_MTF_...dta'."
+            )
 
         if "raw_modules" not in cfg:
             cfg["raw_modules"] = {
@@ -300,8 +297,8 @@ class MTFMasterBuilder:
             self.base_dir / "config" / "mtf_calibration.xlsx",
             self.raw_dir / "mtf_calibration.xlsx",
             Path("mtf_calibration.xlsx"),
-            # 3. Example Reference fallback
-            self.base_dir / "examples" / "guinea_bissau_reference" / "mtf_calibration_guinea_bissau.xlsx",
+            # (The Guinea-Bissau example workbook is intentionally NOT a fallback: its recodes and
+            #  stove typology belong to that country only.)
             # 4. Legacy Fallbacks
             self.base_dir / "config" / "other_specify_calibration.xlsx",
             self.base_dir / "Tools" / "other_specify_calibration.xlsx",
@@ -315,8 +312,31 @@ class MTFMasterBuilder:
             try:
                 xl = pd.ExcelFile(c)
 
+                # Country-specific sheets (recodes, stove typology) are applied ONLY if this
+                # workbook belongs to the country being processed. A generic/standard workbook
+                # (pre-filled for another country) contributes only the multi-country tariff table.
+                wb_country = ""
+                if "Instructions_&_Metadata" in xl.sheet_names:
+                    try:
+                        meta = xl.parse("Instructions_&_Metadata", header=None)
+                        for _, mrow in meta.iterrows():
+                            if str(mrow.iloc[0]).strip().lower() == "country name":
+                                wb_country = str(mrow.iloc[1]).strip().lower().replace(" ", "_").replace("-", "_")
+                                break
+                    except Exception:
+                        wb_country = ""
+                fname = c.name.lower()
+                applies = bool(cname) and (
+                    wb_country in (cname, iso3)
+                    or cname in fname.replace("-", "_")
+                    or (iso3 and f"_{iso3}" in fname)
+                )
+                if not applies:
+                    print(f"[*] Calibration workbook {c.name} is not specific to '{self.config.get('country')}': "
+                          f"using its National_Tariff_Benchmark only (no recodes / stove typology).")
+
                 # A. Ingest Other_Specify_Recodes
-                if "Other_Specify_Recodes" in xl.sheet_names:
+                if applies and "Other_Specify_Recodes" in xl.sheet_names:
                     df_cal = xl.parse("Other_Specify_Recodes")
                     code_col = "coordinator_approved_code" if "coordinator_approved_code" in df_cal.columns and df_cal["coordinator_approved_code"].notna().any() else "suggested_target_code"
                     if "variable_name" in df_cal.columns and "raw_text_response" in df_cal.columns and code_col in df_cal.columns:
@@ -338,7 +358,7 @@ class MTFMasterBuilder:
                         print(f"[*] Dynamic Recodes Active: Ingested {len(valid_rows)} recodes from {c.name}")
 
                 # B. Ingest Cookstove_Typology
-                if "Cookstove_Typology" in xl.sheet_names:
+                if applies and "Cookstove_Typology" in xl.sheet_names:
                     df_cs = xl.parse("Cookstove_Typology")
                     if "questionnaire_code" in df_cs.columns:
                         for _, r in df_cs.iterrows():
@@ -377,12 +397,13 @@ class MTFMasterBuilder:
                             matched = df_tf[df_tf["iso3"].astype(str).str.upper().str.strip() == iso3.upper()]
                             if not matched.empty:
                                 val = float(matched.iloc[0]["tariff_per_kwh_local"])
-                                self.tariff_per_kwh = val
+                                if not hasattr(self, "tariff_per_kwh"):   # highest-priority workbook wins
+                                    self.tariff_per_kwh = val
                                 print(f"[*] Dynamic Tariff Benchmark Active: Loaded {val} local currency/kWh from {c.name} [Sheet: National_Tariff_Benchmark]")
                     except Exception as tf_err:
                         print(f"[!] Note: Could not parse National_Tariff_Benchmark from {c}: {tf_err}")
 
-                if self.excel_recodes or self.cookstove_typology or hasattr(self, "tariff_per_kwh"):
+                if (self.excel_recodes or self.cookstove_typology) and hasattr(self, "tariff_per_kwh"):
                     return
             except Exception as e:
                 print(f"[!] Note: Could not read calibration from {c}: {e}")
@@ -1646,7 +1667,14 @@ class MTFMasterBuilder:
         df["elc_sft_tier"] = elc_sft
 
         # Affordability Tier (365 kWh < 5% HH exp)
-        tariff_avg = getattr(self, "tariff_per_kwh", 2.7072)
+        if not hasattr(self, "tariff_per_kwh"):
+            raise ValueError(
+                f"No electricity tariff found for ISO3 '{self.config.get('country_iso3')}'. Add a row to the "
+                "'National_Tariff_Benchmark' sheet of the country calibration workbook "
+                "(columns: iso3, tariff_per_kwh_local). The affordability tier is never computed with "
+                "another country's tariff."
+            )
+        tariff_avg = self.tariff_per_kwh
         cost_365 = tariff_avg * 365.0
         share_365 = cost_365 / df["exp_total_yr"].clip(lower=1.0)
         elc_affrd = pd.Series(5.0, index=df.index)
