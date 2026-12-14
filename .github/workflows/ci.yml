@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements.txt pytest pyyaml
+      - name: Duplicated scripts must stay identical
+        run: |
+          diff interactive_suite/visualize.py stata_pipeline/scripts/visualize.py
+          diff interactive_suite/inject_report.py stata_pipeline/scripts/inject_report.py
+          diff interactive_suite/MTF_Report_Template.md stata_pipeline/MTF_Report_Template.md
+      - name: Tests (synthetic data; workstation-only tests skip)
+        run: pytest tests -q
+        env:
+          MTF_NO_EMAIL: "1"
+          MPLBACKEND: Agg
