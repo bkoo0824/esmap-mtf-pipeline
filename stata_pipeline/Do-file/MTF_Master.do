@@ -119,11 +119,19 @@ capture erase "$output/mtf_report_values.json"
 global base_master "$wip_hh/_base_$master_dta"
 if "$mtf_rebuild" == "" global mtf_rebuild 0
 capture confirm file "$base_master"
-local have_base = (_rc == 0)
-
-if `have_base' == 1 & $mtf_rebuild == 0 {
+local do_build = 1
+if _rc == 0 & $mtf_rebuild == 0 {
     di "--> [Stage 0] Restoring clean base master (no rebuild): $base_master"
     copy "$base_master" "$wip_hh/$master_dta", replace
+    * A base master built with a different sampling-unit setting is stale: rebuild it.
+    quietly use "$wip_hh/$master_dta", clear
+    local base_psu : char _dta[psu_var]
+    if "`base_psu'" == "$psu_var" local do_build = 0
+    else di as error "Base master was built with psu_var '`base_psu'' (config now '$psu_var'): rebuilding from raw modules."
+}
+
+if `do_build' == 0 {
+    di "--> [Stage 0] Base master is current."
 }
 else {
     di "--> [Stage 0] Building master dataset from raw modules (overwrites $wip_hh/$master_dta)..."

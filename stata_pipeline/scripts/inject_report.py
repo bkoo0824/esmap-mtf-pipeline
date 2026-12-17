@@ -229,6 +229,9 @@ def infer_country_name(explicit_country: str = None, base_dir: Path = None, json
 
 
 # ─── LOAD JSON VALUES ─────────────────────────────────────────────────────────
+_NO_COMPANION = False   # set by --no-companion: never mix JSON files from another engine
+_EXTRA_JSON = None       # --extra-json: explicit config-derived tokens (e.g. SURVEY_YEAR, CURRENCY_CODE)
+
 def load_values(
     json_path: Path = JSON_PATH,
     charts: dict = None,
@@ -282,6 +285,10 @@ def load_values(
     # DATA INTEGRITY: only companion files that sit NEXT TO this run's JSON are merged.
     # Reference / example / parent-folder JSON files (e.g. the Guinea-Bissau reference)
     # are never merged: they hold another country's numbers.
+    if _NO_COMPANION:
+        stata_candidates = []
+    if _EXTRA_JSON:
+        stata_candidates = list(stata_candidates) + [Path(_EXTRA_JSON)]
     for sc in stata_candidates:
         if sc.exists() and sc.resolve() != json_path.resolve():
             try:
@@ -1056,6 +1063,10 @@ def build_cli_parser() -> argparse.ArgumentParser:
         description="ESMAP MTF Automated Report Injector — Injects econometric values and charts into Markdown and Word reports.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+    parser.add_argument("--no-companion", action="store_true",
+                        help="Use only the given JSON; do not fill gaps from other JSON files in the folder.")
+    parser.add_argument("--extra-json", type=Path, default=None,
+                        help="JSON of explicit config-derived tokens (SURVEY_YEAR, CURRENCY_CODE) merged where missing.")
     parser.add_argument(
         "--base-dir",
         type=Path,
@@ -2051,6 +2062,9 @@ def build_designer_chart_data_excel(base_dir: Path, output_dir: Path, country_na
 def main():
     parser = build_cli_parser()
     args = parser.parse_args()
+    global _NO_COMPANION, _EXTRA_JSON
+    _NO_COMPANION = bool(args.no_companion)
+    _EXTRA_JSON = args.extra_json
 
     # 1. Resolve Base Directory
     base_dir = Path(args.base_dir).resolve() if args.base_dir else DEFAULT_BASE_DIR

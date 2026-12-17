@@ -855,7 +855,7 @@ def chart_regional_access_gap():
 def chart_under_the_grid_funnel():
     vals = load_json()
     pop_tot = 100.0
-    under_grid = float(vals.get("UNDER_THE_GRID_NAT", vals.get("EA_GRID_PRESENT_NAT", float("nan"))))
+    under_grid = float(vals.get("UNDER_THE_GRID_NAT", float("nan")))
     grid_conn  = float(vals.get("GRID_ACC_NAT", float("nan")))
     uptake_rate = float(vals.get("GRID_UPTAKE_NAT", (grid_conn / under_grid * 100) if under_grid > 0 else 69.1))
     deficit_rate = 100.0 - uptake_rate

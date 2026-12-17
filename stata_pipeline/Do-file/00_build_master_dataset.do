@@ -160,6 +160,7 @@
 	}
 	capture drop psu_id
 	egen psu_id = group($psu_var)
+	char _dta[psu_var] "$psu_var"
 	quietly summarize psu_id
 	di " PSUs defined from $psu_var: " r(max) " clusters"
 	lab var psu_id "Sampling Primary Sampling Unit / Enumeration Area ID (unique clusters)"

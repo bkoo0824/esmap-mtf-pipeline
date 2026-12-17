@@ -479,8 +479,10 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
                         cwd=ctx.dir, env=_env()).returncode
     if rc != 0:
         print(f"✗ visualize.py failed (exit {rc})"); return rc
+    extra = ctx.out_dir / "report_config_tokens.json"
+    extra.write_text(json.dumps({"{{SURVEY_YEAR}}": ctx.cfg.get("survey_year"), "{{CURRENCY_CODE}}": ctx.cfg.get("currency")}, indent=2), encoding="utf-8")
     rc = subprocess.run([py, str(SUITE / "inject_report.py"), "--base-dir", str(ctx.dir), "--country", ctx.country,
-                         "--json", str(json_p), "--template", str(template)] + (["--strict"] if strict else []),
+                         "--json", str(json_p), "--template", str(template), "--no-companion", "--extra-json", str(extra)] + (["--strict"] if strict else []),
                         cwd=ctx.dir, env=_env()).returncode
     if rc != 0:
         print(f"✗ inject_report.py failed (exit {rc})"); return rc

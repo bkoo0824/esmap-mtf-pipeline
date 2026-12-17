@@ -685,6 +685,7 @@
 
 	* Regions come from the data: codes of SEC_A_Q01, names from its value labels (no country-specific list).
 	global reg_tok_list ""
+	global reg_code_seen ""
 	quietly levelsof SEC_A_Q01, local(reg_levels)
 	foreach r of local reg_levels {
 		local rname : label (SEC_A_Q01) `r'
@@ -692,6 +693,10 @@
 		local rcode = upper(ustrregexra(ustrregexra(ustrnormalize("`rname'", "nfd"), "\p{M}", ""), "[^A-Za-z0-9]+", "_"))
 		local rcode = ustrregexra("`rcode'", "^_+|_+$", "")
 		if "`rcode'" == "" local rcode "R`r'"
+		* Stata scalar names are limited to 32 characters (json_REG_<code>_SOLAR): cap the code at 17
+		if length("`rcode'") > 17 local rcode = ustrregexra(substr("`rcode'", 1, 17), "_+$", "")
+		if strpos(" ${reg_code_seen} ", " `rcode' ") > 0 local rcode "`rcode'_`r'"
+		global reg_code_seen "${reg_code_seen} `rcode'"
 		local rdisp "`rname'"
 		putexcel A`row' = "`rdisp'"
 
