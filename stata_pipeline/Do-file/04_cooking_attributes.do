@@ -204,8 +204,16 @@
 	replace cs_sfty_tier = 0 if SEC_G_Q23 == 1
 	replace cs_sfty_tier = 2 if inlist(SEC_G_Q23, 2, 5, 7)
 	replace cs_sfty_tier = 3 if inlist(SEC_G_Q23, 3, 4, 6)
-	replace cs_sfty_tier = 5 if cs_sfty_tier == . & SEC_G_Q23 == 111
-	replace cs_sfty_tier = 5 if cs_sfty_tier == .
+	quietly count if SEC_G_Q23 < .
+	if r(N) > 0 {
+		replace cs_sfty_tier = 5 if cs_sfty_tier == . & SEC_G_Q23 == 111
+		replace cs_sfty_tier = 5 if cs_sfty_tier == .
+	}
+	else {
+		* Question not in this survey: do not invent a tier (rmin ignores missing); logged in QA_assumptions.csv
+		di as error " [WARNING] SEC_G_Q23 (cooking safety) has no responses: cs_sfty_tier left missing (n/a)."
+		global qa_cs_sfty 1
+	}
 	lab val cs_sfty_tier tier
 	lab var cs_sfty_tier "Cooking: Safety Tier (injury severity past 12 months)"
 

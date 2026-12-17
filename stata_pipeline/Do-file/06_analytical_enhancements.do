@@ -32,7 +32,12 @@
 	*===========================================================================
 
 	* For grid HHs: identify which attribute(s) = binding constraint at < Tier 4
-	foreach attr in cap avbl rel qual affrd leg sft {
+	* Capacity is assumed Tier 5 for grid/mini-grid households (02_elec_attributes.do), not measured:
+	* deficit_cap is therefore left missing and PCT_CAP_LIMITED is not reported.
+	capture drop deficit_cap
+	gen deficit_cap = .
+	lab var deficit_cap "Grid HH capacity deficit: not measured (assumed Tier 5)"
+	foreach attr in avbl rel qual affrd leg sft {
 		capture drop deficit_`attr'
 		gen deficit_`attr' = (elc_`attr'_tier < 4) if elec_tech_type == 1
 		lab var deficit_`attr' "Grid HH deficit: `attr' tier < Tier 4"

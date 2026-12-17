@@ -106,6 +106,8 @@ di "  Started:          `c(current_date)' `c(current_time)'"
 di "========================================================================"
 
 * Remove stale results so a failed run can never be mistaken for a new one
+global qa_cs_sfty ""
+capture erase "$output/QA_assumptions.csv"
 capture erase "$output/stata_run_manifest.json"
 capture erase "$output/mtf_report_values.json"
 

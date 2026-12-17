@@ -840,7 +840,7 @@ class MTFEngine:
 
         # Grid-household attribute deficits (Stata 06: deficit_<attr> = elc_<attr>_tier < 4 for grid HHs)
         if "elec_tech_type" in df.columns:
-            for _a in ["cap", "avbl", "rel", "qual", "affrd", "leg", "sft"]:
+            for _a in ["avbl", "rel", "qual", "affrd", "leg", "sft"]:   # capacity is assumed Tier 5 for grid HHs (not measured): no deficit_cap
                 _c = f"elc_{_a}_tier"
                 if f"deficit_{_a}" not in df.columns and _c in df.columns:
                     df[f"deficit_{_a}"] = np.where(df["elec_tech_type"] == 1, (df[_c] < 4).astype(float), np.nan)
@@ -1073,6 +1073,14 @@ class MTFEngine:
         out_p.parent.mkdir(parents=True, exist_ok=True)
         with open(out_p, "w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2, ensure_ascii=False)
+        notes = []
+        _df = getattr(self, "df", None)
+        if _df is not None and "cs_sfty_tier" in _df.columns and _df["cs_sfty_tier"].isna().all():
+            notes.append(("cs_sfty_tier", "Cooking safety question (SEC_G_Q23) not answered/absent: attribute left missing, excluded from the MECS minimum"))
+        if _df is not None and "elc_cap_tier" in _df.columns:
+            notes.append(("elc_cap_tier(grid, mini-grid)", "Capacity is assumed Tier 5 for grid and mini-grid households (not measured): PCT_CAP_LIMITED not reported"))
+        if notes:
+            pd.DataFrame(notes, columns=["item", "note"]).to_csv(out_p.parent / "QA_assumptions.csv", index=False, encoding="utf-8")
         print(f"✓ Saved {len(self.results)} Python-computed MTF indicators to JSON: {out_p}")
 
     def print_dashboard(self):

@@ -1402,10 +1402,14 @@ class MTFMasterBuilder:
 
         # Safety Tier
         q23 = df["SEC_G_Q23"] if "SEC_G_Q23" in df.columns else pd.Series(np.nan, index=df.index)
-        cs_sfty = pd.Series(5.0, index=df.index)
-        cs_sfty.loc[q23 == 1] = 0.0
-        cs_sfty.loc[q23.isin([2, 5, 7])] = 2.0
-        cs_sfty.loc[q23.isin([3, 4, 6])] = 3.0
+        if q23.notna().any():
+            cs_sfty = pd.Series(5.0, index=df.index)
+            cs_sfty.loc[q23 == 1] = 0.0
+            cs_sfty.loc[q23.isin([2, 5, 7])] = 2.0
+            cs_sfty.loc[q23.isin([3, 4, 6])] = 3.0
+        else:   # question not in this survey: do not invent a tier (min() ignores missing); logged in QA_assumptions.csv
+            print("  [WARN] SEC_G_Q23 (cooking safety) has no responses: cs_sfty_tier left missing (n/a)")
+            cs_sfty = pd.Series(np.nan, index=df.index)
         df["cs_sfty_tier"] = cs_sfty
 
         # Affordability Tier (fuel spend < 5% HH exp)

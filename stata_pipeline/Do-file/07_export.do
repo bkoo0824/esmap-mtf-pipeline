@@ -336,9 +336,9 @@
 
 	* Grid attribute deficits
 	svy, subpop(if elec_tech_type == 1): ///
-		mean deficit_cap deficit_avbl deficit_rel deficit_qual deficit_affrd deficit_leg deficit_sft
-	scalar json_PCT_CAP_LIMITED   = e(b)[1,1] * 100
-	scalar json_PCT_EVE_SHORTAGE  = e(b)[1,2] * 100
+		mean deficit_avbl deficit_rel deficit_qual deficit_affrd deficit_leg deficit_sft
+	* PCT_CAP_LIMITED is not exported: capacity of grid HHs is assumed (Tier 5), not measured.
+	scalar json_PCT_EVE_SHORTAGE  = e(b)[1,1] * 100
 
 	* Solar lanterns stuck at Tier 1
 	svy, subpop(if elec_tech_type == 6): mean sl_tier1_stuck
@@ -1166,6 +1166,14 @@
 
 	file write jf _newline `"}"' _newline
 	file close jf
+
+	* ---- QA: assumptions that stand in for unmeasured attributes ----
+	capture file close qf
+	file open qf using "$out_sl/QA_assumptions.csv", write text replace
+	file write qf "item,note" _newline
+	file write qf `"elc_cap_tier (grid; mini-grid),"Capacity assumed Tier 5 for grid and mini-grid households (not measured): PCT_CAP_LIMITED not reported""' _newline
+	if "$qa_cs_sfty" == "1" file write qf `"cs_sfty_tier,"Cooking safety question (SEC_G_Q23) absent: attribute left missing and excluded from the MECS minimum""' _newline
+	file close qf
 
 	* ---- Run manifest: lets mtf.py and the report step verify what produced these results ----
 	quietly count
