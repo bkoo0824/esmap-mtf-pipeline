@@ -239,7 +239,7 @@
 	gen byte wtp_grid_6m      = (SEC_D_Q03 == 1 | SEC_D_Q04 == 1 | SEC_D_Q05 == 1) if grid_hh == 0 & SEC_D_Q03 < .
 	gen byte wtp_grid_12m     = (SEC_D_Q03 == 1 | SEC_D_Q04 == 1 | SEC_D_Q05 == 1 | SEC_D_Q06 == 1) if grid_hh == 0 & SEC_D_Q03 < .
 	gen byte wtp_grid_waived  = (wtp_grid_12m == 1 | SEC_D_Q07 == 1) if grid_hh == 0 & SEC_D_Q03 < .
-	gen byte wtp_grid_never   = (SEC_D_Q07 == 2) if grid_hh == 0 & SEC_D_Q07 < .
+	gen byte wtp_grid_never   = (wtp_grid_waived == 0) if grid_hh == 0 & SEC_D_Q03 < .   // refuses at every term incl. waived fee (Q07 is asked only of earlier refusers)
 	gen byte refuse_wiring_cost = (SEC_D_Q08 == 1) if SEC_D_Q08 < .
 
 	lab var wtp_grid_upfront "WTP grid connection: upfront"

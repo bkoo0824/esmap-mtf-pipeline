@@ -932,7 +932,7 @@ class MTFMasterBuilder:
         # Generate Population-Weighted Quintiles matching Stata xtile
         valid_pop = df["pop_wt"].notna()
         q_series = pd.Series(np.nan, index=df.index)
-        q_series.loc[valid_pop] = self._compute_weighted_quintiles(df.loc[valid_pop, "exp_total_yr"], df.loc[valid_pop, "pop_wt"])
+        q_series.loc[valid_pop] = self._compute_weighted_quintiles(df.loc[valid_pop, "exp_pc_yr"], df.loc[valid_pop, "pop_wt"])  # per-capita, as Stata 00_build
         df["hh_exp_quintile"] = q_series
 
         # Audit reference: Household-level total expenditure with household weights
@@ -1803,7 +1803,7 @@ class MTFMasterBuilder:
         df["wtp_grid_12m"] = np.where(d_valid, wtp_12m_cond.astype(float), np.nan)
         # Cumulative waived: connected at 12M or accepts 100% subsidy (Rule 6.5)
         df["wtp_grid_waived"] = np.where(d_valid, (wtp_12m_cond | (q_d7 == 1)).astype(float), np.nan)
-        df["wtp_grid_never"] = np.where((df["grid_hh"] == 0) & q_d7.notna(), (q_d7 == 2).astype(float), np.nan)
+        df["wtp_grid_never"] = np.where(d_valid, (df["wtp_grid_waived"] == 0).astype(float), np.nan)
 
         # Grid WTP by Randomized Price Point
         df = df.copy()
@@ -1816,7 +1816,7 @@ class MTFMasterBuilder:
             df[f"wtp_grid_p{p_code}_6m"] = np.where(mask_p, ((q_d3 == 1) | (q_d4 == 1) | (q_d5 == 1)).astype(float), np.nan)
             df[f"wtp_grid_p{p_code}_12m"] = np.where(mask_p, wtp_p_12m.astype(float), np.nan)
             df[f"wtp_grid_p{p_code}_waived"] = np.where(mask_p, (wtp_p_12m | (q_d7 == 1)).astype(float), np.nan)
-            df[f"wtp_grid_p{p_code}_never"] = np.where((df["grid_hh"] == 0) & (np.isclose(rand_pct, pct_val, atol=0.01)) & q_d7.notna(), (q_d7 == 2).astype(float), np.nan)
+            df[f"wtp_grid_p{p_code}_never"] = np.where(mask_p, (df[f"wtp_grid_p{p_code}_waived"] == 0).astype(float), np.nan)
 
         # WTP Solar (Cumulative adoption demand curve)
         q_e2 = self._col(df, "SEC_E_Q02", np.nan)
