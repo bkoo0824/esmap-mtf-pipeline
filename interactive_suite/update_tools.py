@@ -101,7 +101,7 @@ def update():
             print("  🔒 Confidential Data/ files and custom outputs were fully preserved.")
     except Exception as e:
         print(f"\n[ERROR] Update failed: {e}")
-        print("Please check your internet connection or contact Bryan Koo (bkoo@worldbankgroup.org).")
+        print("Please check your internet connection or open an issue at https://github.com/bkoo0824/esmap-mtf-pipeline/issues.")
 
     print("=" * 65)
 

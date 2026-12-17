@@ -57,7 +57,7 @@ The resulting standalone executable will be located in:
 Simply run the executable in the Command Prompt / PowerShell, passing the target country folder:
 
 ```cmd
-mtf_calibrator.exe --country-dir "C:\Users\WB453090\OneDrive - WBG\1_mtf_energy_global_survey\9_Data analysis_MTF countries\35_Liberia(2024)\06. Data Analysis" --country-name "Liberia" --currency "LRD" --exchange-rate 192.5
+mtf_calibrator.exe --country-dir "<path to country folder>" --country-name "Liberia" --currency "LRD" --exchange-rate 192.5
 ```
 
 The tool will:

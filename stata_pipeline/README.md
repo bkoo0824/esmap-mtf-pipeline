@@ -329,7 +329,7 @@ To collaborate with data scientists and country economists across different surv
 ### Architecture: Strict Code/Data Separation
 - **Data Layer (OneDrive / SharePoint):** All survey microdata (`*.dta`, `*.xlsx`, `Data/clean`, `Data/wip`) remains strictly on your local/shared institutional OneDrive under World Bank access controls. Microdata is NEVER uploaded to GitHub.
 - **Code Layer (GitHub):** All Stata do-files (`00` to `07`), Python tools, cookstove configuration forms, and Markdown templates are version-controlled in the private Monorepo.
-- **Bridge (`c(username)`):** Stata master scripts dynamically resolve data paths based on the analyst's OS username (e.g. `WB453090`, `bryan`, `wb123456`).
+- **Bridge (`c(username)`):** Stata master scripts dynamically resolve data paths based on the analyst's OS username (e.g. `WBG_USER_1`, `bryan`, `wb123456`).
 
 ### Automated Data Privacy Guard (Pre-Commit Hook)
 A pre-commit security hook (`.git/hooks/pre-commit`) actively intercepts every commit:
@@ -359,7 +359,7 @@ python3 git_sync.py --import-country "Nigeria_2024" --source "/path/to/07. Data 
 2. **Add OneDrive Path:** Open `Countries/<Country>/<Country>_MTF_Master.do` and add your username block in Section 1:
    ```stata
    if c(username) == "wb123456" {
-       global user "C:/Users/wb123456/OneDrive - WBG/06. Data Analysis"
+       global user "C:/Users/wb123456/<projects>/06. Data Analysis"
    }
    ```
 3. **Branch & PR:** Always create a feature branch (`git checkout -b feature/country-fix`), commit changes, push, and open a Pull Request against `main`.

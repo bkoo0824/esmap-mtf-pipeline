@@ -663,27 +663,27 @@ class MTFGenerator:
 
         # Derive Windows and Linux representations of paths for cross-OS execution
         # 1. Target dir
-        if "/media/bryan/Bryan/MTF/" in user_path:
-            rel_sub = user_path.split("/media/bryan/Bryan/MTF/")[1]
-            win_user_default = f"C:/Users/WB453090/OneDrive - WBG/1_mtf_energy_global_survey/{rel_sub}"
+        if "/data/mtf/" in user_path:
+            rel_sub = user_path.split("/data/mtf/")[1]
+            win_user_default = f"C:/Users/WBG_USER_1/OneDrive - WBG/1_mtf_energy_global_survey/{rel_sub}"
             unix_user_default = user_path
         elif "1_mtf_energy_global_survey/" in user_path:
             rel_sub = user_path.split("1_mtf_energy_global_survey/")[1]
             win_user_default = user_path
-            unix_user_default = f"/media/bryan/Bryan/MTF/{rel_sub}"
+            unix_user_default = f"/data/mtf/{rel_sub}"
         else:
             win_user_default = user_path
             unix_user_default = user_path
 
         # 2. Raw data dir
-        if "/media/bryan/Bryan/MTF/" in raw_hh_path:
-            rel_raw = raw_hh_path.split("/media/bryan/Bryan/MTF/")[1]
-            win_raw_default = f"C:/Users/WB453090/OneDrive - WBG/1_mtf_energy_global_survey/{rel_raw}"
+        if "/data/mtf/" in raw_hh_path:
+            rel_raw = raw_hh_path.split("/data/mtf/")[1]
+            win_raw_default = f"C:/Users/WBG_USER_1/OneDrive - WBG/1_mtf_energy_global_survey/{rel_raw}"
             unix_raw_default = raw_hh_path
         elif "1_mtf_energy_global_survey/" in raw_hh_path:
             rel_raw = raw_hh_path.split("1_mtf_energy_global_survey/")[1]
             win_raw_default = raw_hh_path
-            unix_raw_default = f"/media/bryan/Bryan/MTF/{rel_raw}"
+            unix_raw_default = f"/data/mtf/{rel_raw}"
         else:
             win_raw_default = raw_hh_path
             unix_raw_default = raw_hh_path
@@ -692,7 +692,7 @@ class MTFGenerator:
 
         user_block_custom_win = ""
         user_block_custom_unix = ""
-        if current_user and current_user not in ["bryan", "WB453090", "wb570814"]:
+        if current_user and current_user not in ["linux_user", "WBG_USER_1", "WBG_USER_2"]:
             user_block_custom_win = f"""    * --- Current Active User ({current_user}) ---
     if c(username) == "{current_user}" {{
         global user "{win_user_default}"
@@ -704,17 +704,17 @@ class MTFGenerator:
     }}
 """
 
-        rel_sub_str = rel_sub if ('/media/bryan/Bryan/MTF/' in user_path or '1_mtf_energy_global_survey/' in user_path) else ''
-        rel_raw_str = rel_raw if ('/media/bryan/Bryan/MTF/' in raw_hh_path or '1_mtf_energy_global_survey/' in raw_hh_path) else ''
+        rel_sub_str = rel_sub if ('/data/mtf/' in user_path or '1_mtf_energy_global_survey/' in user_path) else ''
+        rel_raw_str = rel_raw if ('/data/mtf/' in raw_hh_path or '1_mtf_energy_global_survey/' in raw_hh_path) else ''
 
         user_setup_str = f"""if c(os) == "Windows" {{
-{user_block_custom_win}    * --- Bryan: Windows (WBG OneDrive) ---
-    if c(username) == "WB453090" {{
+{user_block_custom_win}    * --- Primary analyst: Windows ---
+    if c(username) == "WBG_USER_1" {{
         global user "{win_user_default}"
         global raw_hh "{win_raw_default}"
     }}
     * --- Marina / Collaborators: Windows (WBG Desktop / OneDrive) ---
-    else if inlist(lower(c(username)), "marina", "wb570814") {{
+    else if inlist(lower(c(username)), "marina", "WBG_USER_2") {{
         global user "C:/Users/`c(username)'/OneDrive - WBG/1_mtf_energy_global_survey/{rel_sub_str}"
         global raw_hh "C:/Users/`c(username)'/OneDrive - WBG/1_mtf_energy_global_survey/{rel_raw_str}"
     }}
@@ -725,8 +725,8 @@ class MTFGenerator:
     }}
 }}
 else if c(os) == "Unix" {{
-{user_block_custom_unix}    * --- Bryan: Linux (local machine) ---
-    if c(username) == "bryan" {{
+{user_block_custom_unix}    * --- Primary analyst: Linux ---
+    if c(username) == "linux_user" {{
         global user "{unix_user_default}"
         global raw_hh "{unix_raw_default}"
     }}
@@ -1313,7 +1313,7 @@ def find_template_dir(custom_path: Optional[str] = None) -> Path:
     ]
     # Only test Linux path on POSIX/Unix systems to prevent C:\media\... fallback on Windows
     if os.name != "nt":
-        well_known.append(Path("/media/bryan/Bryan/MTF/9_Data analysis_MTF countries/00_MTF_Country_Pipeline_Standard"))
+        well_known.append(Path("/data/mtf/9_Data analysis_MTF countries/00_MTF_Country_Pipeline_Standard"))
 
     for w in well_known:
         try:
