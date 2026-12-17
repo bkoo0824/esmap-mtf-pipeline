@@ -69,7 +69,7 @@ raw_modules:
     fallbacks: ["time_collecting.dta"]
   time_use:
     primary: "section_i_time_use_roster.dta"
-    fallbacks: ["time_use.dta"]
+    fallbacks: ["time_use.dta", "section_l.dta"]
   appliances:
     primary: "section_f_appliance_roster.dta"
     fallbacks: ["appliances.dta", "appliance.dta"]

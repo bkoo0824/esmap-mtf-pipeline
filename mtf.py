@@ -340,7 +340,7 @@ def cmd_globals(ctx: Ctx) -> int:
         print(f"✗ {ctx.cfg_path} not found"); return 1
     from sync_config import sync_config
     out = ctx.dir / "Do-file" / "00_country_globals.do"
-    sync_config(ctx.cfg_path, out, ctx.workbook)
+    sync_config(ctx.cfg_path, out, ctx.workbook, data_dir=ctx.raw_dir)
     return 0
 
 

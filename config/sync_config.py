@@ -35,7 +35,7 @@ def read_tariff(calibration_path, iso3):
     return None
 
 
-def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=None):
+def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=None, data_dir=None):
     base_dir = Path(__file__).resolve().parent.parent
     if config_yaml_path is None:
         config_yaml_path = base_dir / "config" / "country_config.yaml"
@@ -99,6 +99,12 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
         if key == "core_sections":
             continue
         primary_fn = val.get("primary", "") if isinstance(val, dict) else str(val)
+        # Use the file that actually exists in the country Data folder (primary first, then fallbacks)
+        if data_dir and isinstance(val, dict):
+            for cand in [primary_fn] + list(val.get("fallbacks", [])):
+                if cand and (Path(data_dir) / cand).exists():
+                    primary_fn = cand
+                    break
         lines.append(f'global fn_{key:<13} "{primary_fn}"')
         # The Stata build script reads these two names (no underscore / singular)
         alias = {"stove_fuel": "stovefuel", "appliances": "appliance"}.get(key)
