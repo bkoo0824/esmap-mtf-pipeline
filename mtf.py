@@ -45,7 +45,7 @@ SUITE = REPO / "interactive_suite"
 sys.path.insert(0, str(SUITE))
 sys.path.insert(0, str(REPO / "config"))
 
-REQUIRED_CFG = ("country", "country_iso3", "survey_year", "master_dta", "currency")
+REQUIRED_CFG = ("country", "country_iso3", "survey_year", "master_dta", "currency", "psu_var")
 REQUIRED_SHEETS = ("Instructions_&_Metadata", "Cookstove_Typology", "Other_Specify_Recodes", "National_Tariff_Benchmark")
 CRITICAL_MODULES = ("admin_info", "hhroster")
 TOL = 0.15
@@ -261,6 +261,15 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
             else:
                 dup = int(d[idc].duplicated().sum())
                 A("ERROR" if dup else "OK", "admin_info", f"{len(d):,} households, {dup} duplicate interview IDs")
+            pv = ctx.cfg.get("psu_var")
+            if pv not in d.columns:
+                A("ERROR", "psu_var", f"'{pv}' is not a column of {adm.name}")
+            else:
+                try:
+                    lab = pd.io.stata.StataReader(str(adm)).variable_labels().get(pv, "")
+                except Exception:
+                    lab = ""
+                A("OK", "psu_var", f"{pv} ('{lab}'): {d[pv].nunique()} PSUs. Confirm this is the enumeration-area code.")
             if "SEC_A_Q01" not in d.columns:
                 A("WARN", "admin_info", "region variable SEC_A_Q01 not found: regional tables will be unavailable")
         except Exception as exc:

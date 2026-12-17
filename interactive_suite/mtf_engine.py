@@ -864,6 +864,32 @@ class MTFEngine:
         if "sl_tier1_stuck" in df.columns and "elec_tech_type" in df.columns:
             self.set_tok("PCT_SL_STUCK_T1", svy_pct(df["sl_tier1_stuck"], w, df["elec_tech_type"] == 6))
 
+        # Off-grid solar service groups: SHS (lights + appliances) vs lighting-focused (SLS + SL)
+        if "elec_tech_type" in df.columns and "elc_aggr_tier" in df.columns:
+            tech = df["elec_tech_type"]
+            adopter = tech.isin([4, 5, 6])
+            for tag, m in (("NAT", adopter), ("URB", adopter & u), ("RUR", adopter & r)):
+                if m.sum() == 0:
+                    continue
+                self.set_tok(f"SOLAR_PRIMARY_LANTERN_{tag}", svy_pct((tech == 6).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SLS_{tag}", svy_pct((tech == 5).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_LIGHT_{tag}", svy_pct(tech.isin([5, 6]).astype(float), w, m))
+            tier = df["elc_aggr_tier"]
+            for grp, gm in (("SHS", tech == 4), ("LIGHT", tech.isin([5, 6]))):
+                self.set_tok(f"SOLAR_{grp}_N", int(gm.sum()))
+                if gm.sum() == 0:
+                    continue
+                for k in range(6):
+                    self.set_tok(f"SOLAR_{grp}_T{k}", svy_pct((tier == k).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_T2PLUS", svy_pct((tier >= 2).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_TIER_MEAN", svy_mean_val(tier, w, gm & tier.notna(), decimals=1))
+                for tag, col in (("LIGHTS", "has_lights"), ("CHARGER", "has_charger"), ("RADIO", "has_radio"),
+                                 ("TV", "has_tv"), ("FRIDGE", "has_fridge")):
+                    if col in df.columns:
+                        self.set_tok(f"SOLAR_{grp}_HAS_{tag}", svy_pct(df[col], w, gm))
+
         if "has_any_lights" in df.columns:
             self.set_tok("HAS_ANY_LIGHTS_NAT", svy_pct(df["has_any_lights"], w))
         if "has_electric_lights" in df.columns:

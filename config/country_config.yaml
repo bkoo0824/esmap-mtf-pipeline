@@ -10,6 +10,10 @@ master_dta: "MTF_2024_HH_Guinea-Bissau_Master.dta"
 
 # Macroeconomic & Tariff Parameters
 currency: "XOF"
+
+# Survey design: variable in admin_info that identifies the enumeration area (PSU).
+# Check the variable label ("EA CODE"): some questionnaires put the locality name in a neighbouring column.
+psu_var: "SEC_A_Q06"
 usd_rate: 605.0
 lifeline_tariff: 128.0   # EAGB social tariff (XOF / kWh)
 basic_kwh_bundle: 365.0  # Annual kWh for Tier 3 basic electricity bundle (5% threshold)

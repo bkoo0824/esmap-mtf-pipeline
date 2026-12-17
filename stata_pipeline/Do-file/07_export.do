@@ -344,6 +344,44 @@
 	svy, subpop(if elec_tech_type == 6): mean sl_tier1_stuck
 	scalar json_PCT_SL_STUCK_T1 = e(b)[1,1] * 100
 
+	* Off-grid solar service groups: SHS vs lighting-focused (SLS + SL)
+	foreach t in NAT URB RUR {
+		local cnd ""
+		if "`t'" == "URB" local cnd " & loc_urban_rural == 1"
+		if "`t'" == "RUR" local cnd " & loc_urban_rural == 2"
+		capture svy, subpop(if sg_adopter == 1`cnd'): mean sg_sl sg_sls sg_shs sg_light
+		if !_rc {
+			matrix SGB = e(b)
+			scalar json_SOLAR_PRIMARY_LANTERN_`t' = SGB[1,1] * 100
+			scalar json_SOLAR_PRIMARY_SLS_`t'     = SGB[1,2] * 100
+			scalar json_SOLAR_PRIMARY_SHS_`t'     = SGB[1,3] * 100
+			scalar json_SOLAR_GRP_SHS_`t'         = SGB[1,3] * 100
+			scalar json_SOLAR_GRP_LIGHT_`t'       = SGB[1,4] * 100
+		}
+	}
+	foreach g in SHS LIGHT {
+		local gi = cond("`g'" == "SHS", 1, 2)
+		quietly count if solar_grp == `gi'
+		scalar json_SOLAR_`g'_N = r(N)
+		capture svy, subpop(if solar_grp == `gi'): mean sg_t0 sg_t1 sg_t2 sg_t3 sg_t4 sg_t5 sg_t2plus elc_aggr_tier ///
+			has_lights has_charger has_radio has_tv has_fridge
+		if !_rc {
+			matrix SGB = e(b)
+			forvalues k = 0/5 {
+				local ci = `k' + 1
+				scalar json_SOLAR_`g'_T`k' = SGB[1,`ci'] * 100
+			}
+			scalar json_SOLAR_`g'_T2PLUS    = SGB[1,7] * 100
+			scalar json_SOLAR_`g'_TIER_MEAN = SGB[1,8]
+			scalar json_SOLAR_`g'_HAS_LIGHTS  = SGB[1,9]  * 100
+			scalar json_SOLAR_`g'_HAS_CHARGER = SGB[1,10] * 100
+			scalar json_SOLAR_`g'_HAS_RADIO   = SGB[1,11] * 100
+			scalar json_SOLAR_`g'_HAS_TV      = SGB[1,12] * 100
+			scalar json_SOLAR_`g'_HAS_FRIDGE  = SGB[1,13] * 100
+		}
+		else di as error " NOTE: no observations for solar group `g': SOLAR_`g'_* not exported."
+	}
+
 	* Outage frequency for grid HHs
 	svy, subpop(if elec_tech_type == 1): mean dis_frq
 	scalar json_AVG_OUTAGES_PER_WEEK = e(b)[1,1]
@@ -1000,6 +1038,14 @@
 		PCT_STOVE_STACKING PCT_STACKING_DILUTION PCT_CLEAN_STOVE_OWNERSHIP ///
 		PCT_CAP_LIMITED PCT_EVE_SHORTAGE PCT_VOLTAGE_DAMAGE ///
 		AVG_OUTAGES_PER_WEEK PCT_SL_STUCK_T1 ///
+		SOLAR_PRIMARY_LANTERN_NAT SOLAR_PRIMARY_LANTERN_URB SOLAR_PRIMARY_LANTERN_RUR SOLAR_PRIMARY_SLS_NAT SOLAR_PRIMARY_SLS_URB SOLAR_PRIMARY_SLS_RUR ///
+		SOLAR_PRIMARY_SHS_NAT SOLAR_PRIMARY_SHS_URB SOLAR_PRIMARY_SHS_RUR SOLAR_GRP_SHS_NAT SOLAR_GRP_LIGHT_NAT SOLAR_GRP_SHS_URB ///
+		SOLAR_GRP_LIGHT_URB SOLAR_GRP_SHS_RUR SOLAR_GRP_LIGHT_RUR SOLAR_SHS_N SOLAR_SHS_T0 SOLAR_SHS_T1 ///
+		SOLAR_SHS_T2 SOLAR_SHS_T3 SOLAR_SHS_T4 SOLAR_SHS_T5 SOLAR_SHS_T2PLUS SOLAR_SHS_TIER_MEAN ///
+		SOLAR_SHS_HAS_LIGHTS SOLAR_SHS_HAS_CHARGER SOLAR_SHS_HAS_RADIO SOLAR_SHS_HAS_TV SOLAR_SHS_HAS_FRIDGE SOLAR_LIGHT_N ///
+		SOLAR_LIGHT_T0 SOLAR_LIGHT_T1 SOLAR_LIGHT_T2 SOLAR_LIGHT_T3 SOLAR_LIGHT_T4 SOLAR_LIGHT_T5 ///
+		SOLAR_LIGHT_T2PLUS SOLAR_LIGHT_TIER_MEAN SOLAR_LIGHT_HAS_LIGHTS SOLAR_LIGHT_HAS_CHARGER SOLAR_LIGHT_HAS_RADIO SOLAR_LIGHT_HAS_TV ///
+		SOLAR_LIGHT_HAS_FRIDGE ///
 		BARRIER_COST_NAT BARRIER_COST_URB BARRIER_COST_RUR ///
 		BARRIER_DIST_NAT BARRIER_DIST_URB BARRIER_DIST_RUR ///
 		BARRIER_TARIFF_NAT BARRIER_TARIFF_URB BARRIER_TARIFF_RUR ///

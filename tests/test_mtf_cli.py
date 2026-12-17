@@ -20,7 +20,7 @@ def _make_country(tmp_path, iso3="TST", country="Testland", tariff=10.0, with_ad
     (d / "Data").mkdir()
     (d / "config" / "country_config.yaml").write_text(
         f'country: "{country}"\ncountry_iso3: "{iso3}"\nsurvey_year: 2024\n'
-        f'master_dta: "m.dta"\ncurrency: "TTT"\nraw_modules:\n  admin_info:\n    primary: "admin_info.dta"\n'
+        f'master_dta: "m.dta"\ncurrency: "TTT"\npsu_var: "SEC_A_Q06"\nraw_modules:\n  admin_info:\n    primary: "admin_info.dta"\n'
         f'    fallbacks: []\n  hhroster:\n    primary: "roster.dta"\n    fallbacks: []\n', encoding="utf-8")
     wb = openpyxl.load_workbook(STD)
     ws = wb["Instructions_&_Metadata"]
@@ -34,7 +34,7 @@ def _make_country(tmp_path, iso3="TST", country="Testland", tariff=10.0, with_ad
     wb.save(d / "config" / f"MTF_{country}_Calibration.xlsx")
     if with_admin:
         import pandas as pd
-        pd.DataFrame({"interview__id": ["a", "b"], "SEC_A_Q01": [1, 2]}).to_stata(d / "Data" / "admin_info.dta")
+        pd.DataFrame({"interview__id": ["a", "b"], "SEC_A_Q01": [1, 2], "SEC_A_Q06": [1, 2]}).to_stata(d / "Data" / "admin_info.dta")
         pd.DataFrame({"interview__id": ["a", "b"]}).to_stata(d / "Data" / "roster.dta")
     return d
 

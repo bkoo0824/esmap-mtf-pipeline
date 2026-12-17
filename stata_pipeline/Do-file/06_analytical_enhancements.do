@@ -127,6 +127,26 @@
 	gen sl_tier1_stuck = (elec_tech_type == 6 & elc_aggr_tier <= 1)
 	lab var sl_tier1_stuck "Solar Lantern user stuck at Tier 0 or 1"
 
+	*===========================================================================
+	*  OFF-GRID SOLAR SERVICE GROUPS
+	*  SHS  = solar home system: lighting plus appliance services
+	*  LIGHT = lighting-focused systems: solar lighting system (SLS) and solar lantern (SL)
+	*===========================================================================
+	capture drop sg_* solar_grp
+	gen byte sg_adopter = inlist(elec_tech_type, 4, 5, 6) if elec_tech_type < .
+	gen byte solar_grp  = 1 if elec_tech_type == 4
+	replace  solar_grp  = 2 if inlist(elec_tech_type, 5, 6)
+	lab define solar_grp 1 "SHS" 2 "Lighting-focused (SLS + SL)", replace
+	lab val solar_grp solar_grp
+	gen byte sg_shs   = (elec_tech_type == 4)         if sg_adopter == 1
+	gen byte sg_sls   = (elec_tech_type == 5)         if sg_adopter == 1
+	gen byte sg_sl    = (elec_tech_type == 6)         if sg_adopter == 1
+	gen byte sg_light = inlist(elec_tech_type, 5, 6)  if sg_adopter == 1
+	forvalues k = 0/5 {
+		gen byte sg_t`k' = (elc_aggr_tier == `k') if elc_aggr_tier < .
+	}
+	gen byte sg_t2plus = (elc_aggr_tier >= 2) if elc_aggr_tier < .
+
 	gen shs_tier2plus = (elec_tech_type == 4 & elc_aggr_tier >= 2)
 	lab var shs_tier2plus "SHS user achieving Tier 2 or above"
 

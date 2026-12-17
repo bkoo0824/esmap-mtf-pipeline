@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 import yaml
 
-REQUIRED_KEYS = ("country", "country_iso3", "survey_year", "master_dta", "currency")
+REQUIRED_KEYS = ("country", "country_iso3", "survey_year", "master_dta", "currency", "psu_var")
 
 
 def read_tariff(calibration_path, iso3):
@@ -84,6 +84,7 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
         f'global survey_year      {cfg["survey_year"]}',
         f'global master_dta       "{cfg["master_dta"]}"',
         f'global currency         "{cfg["currency"]}"',
+        f'global psu_var          "{cfg["psu_var"]}"',
         "",
         "* Electricity tariff (local currency / kWh) from the calibration workbook, National_Tariff_Benchmark",
         f'global tariff_per_kwh   {tariff["tariff"]}',

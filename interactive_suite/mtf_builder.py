@@ -627,15 +627,14 @@ class MTFMasterBuilder:
                 else:
                     df["strata_id"] = 1
 
-            # PSU: Standard SEC_A_Q06 (or SEC_A_Q07) mapped to 1..N
+            # PSU: variable named in the country config (psu_var), mapped to 1..N
             if "psu_id" not in df.columns:
-                ea_col = "SEC_A_Q06" if "SEC_A_Q06" in df.columns else ("SEC_A_Q07" if "SEC_A_Q07" in df.columns else None)
-                if ea_col:
-                    unique_psus = sorted(df[ea_col].dropna().unique())
-                    psu_df = pd.DataFrame({ea_col: unique_psus, "psu_id": range(1, len(unique_psus) + 1)})
-                    df = df.merge(psu_df, on=ea_col, how="left")
-                else:
-                    df["psu_id"] = 1
+                ea_col = self.config.get("psu_var")
+                if not ea_col or ea_col not in df.columns:
+                    raise ValueError(f"psu_var '{ea_col}' (country_config.yaml) not found in the data: cannot define sampling units.")
+                unique_psus = sorted(df[ea_col].dropna().unique())
+                psu_df = pd.DataFrame({ea_col: unique_psus, "psu_id": range(1, len(unique_psus) + 1)})
+                df = df.merge(psu_df, on=ea_col, how="left")
 
             # Population weight
             if "hhsize" in df.columns:
@@ -660,16 +659,12 @@ class MTFMasterBuilder:
             elif "hh_wt" not in admin.columns:
                 admin["hh_wt"] = 1.0
 
-            # PSU (Standard: SEC_A_Q06 EA code across MTF surveys)
+            # PSU: variable named in the country config (psu_var); no guessing
             if "psu_id" not in admin.columns:
-                if "SEC_A_Q06" in admin.columns:
-                    admin["psu_id"] = admin["SEC_A_Q06"]
-                elif "SEC_A_Q07" in admin.columns:
-                    admin["psu_id"] = admin["SEC_A_Q07"]
-                elif "ea_code" in admin.columns:
-                    admin["psu_id"] = admin["ea_code"]
-                else:
-                    admin["psu_id"] = admin.get("SEC_A_Q05", pd.Series(range(1, len(admin) + 1), index=admin.index))
+                pv = self.config.get("psu_var")
+                if not pv or pv not in admin.columns:
+                    raise ValueError(f"psu_var '{pv}' (country_config.yaml) not found in admin_info: cannot define sampling units.")
+                admin["psu_id"] = admin[pv]
 
             # Urban/Rural Locality: 1=Urban, 2=Rural
             if "loc_urban_rural" not in admin.columns:
@@ -1741,11 +1736,9 @@ class MTFMasterBuilder:
         """Under-the-grid spatial analytics, connection barriers, and WTP demand curves."""
         df = df_base.copy()
 
-        # Under-the-Grid Analytics (clustered by Locality/EA name SEC_A_Q05 if available, else psu_id)
-        if "SEC_A_Q05" in df.columns:
-            df["ea_grid_present"] = df.groupby("SEC_A_Q05")["grid_hh"].transform("max")
-        else:
-            df["ea_grid_present"] = df.groupby("psu_id")["grid_hh"].transform("max")
+        # Under-the-Grid Analytics: an enumeration area (PSU) counts as electrified when at least one
+        # sampled household in it is grid-connected; every household in such an EA is "under the grid".
+        df["ea_grid_present"] = df.groupby("psu_id")["grid_hh"].transform("max")
         df["under_the_grid"] = (df["ea_grid_present"] == 1).astype(int)
         df["under_grid_unconnected"] = ((df["ea_grid_present"] == 1) & (df["grid_hh"] == 0)).astype(int)
 
