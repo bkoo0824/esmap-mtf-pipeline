@@ -760,19 +760,15 @@
 		
 		* Stove ISO emission tier by stove type (SEC_G_Q05)
 		gen emit_tier = .
-		if "$country_iso3" == "GNB" | "$country" == "Guinea-Bissau" {
-			replace emit_tier = 0 if inlist(SEC_G_Q05, 1, 2)
-			replace emit_tier = 3 if inlist(SEC_G_Q05, 3)
-			replace emit_tier = 1 if inlist(SEC_G_Q05, 4)
-			replace emit_tier = 4 if inlist(SEC_G_Q05, 5, 6)
-			replace emit_tier = 5 if inlist(SEC_G_Q05, 7, 8)
-		}
-		else {
-			replace emit_tier = 0 if inlist(SEC_G_Q05, 1, 2, 3, 5, 22)
-			replace emit_tier = 3 if inlist(SEC_G_Q05, 4, 6, 7, 8, 9, 20, 21)
-			replace emit_tier = 4 if inlist(SEC_G_Q05, 10, 11, 12, 13, 14, 23)
-			replace emit_tier = 5 if inlist(SEC_G_Q05, 15, 16, 17, 18, 19)
-		}
+	if "$stove_emit_map" == "" {
+		display as error "Global stove_emit_map is empty: run mtf.py globals (Cookstove_Typology sheet needed)."
+		exit 198
+	}
+	foreach _p of global stove_emit_map {
+		tokenize "`_p'", parse(":")
+		quietly replace emit_tier = `3' if SEC_G_Q05 == `1'
+	}
+		* stoves without a typology tier stay missing -> 0 exposure below only for time weighting
 		replace emit_tier = 0 if emit_tier == .
 		
 		* Weekly cooking time per stove

@@ -34,6 +34,45 @@ def read_tariff(calibration_path, iso3):
             }
     return None
 
+STOVE_GROUP_NUM = {"open_fire": 1, "traditional": 2, "ics": 3, "clean_gas": 4,
+                   "clean_electric": 5, "clean_solar": 6, "other": 555}
+
+
+def read_stove_typology(calibration_path):
+    """Per-code stove tiers from sheet Cookstove_Typology -> three Stata 'code:value' maps.
+    Codes with a blank tier are skipped (left missing, never imputed). Returns None if sheet absent."""
+    import openpyxl
+    wb = openpyxl.load_workbook(calibration_path, data_only=True, read_only=True)
+    if "Cookstove_Typology" not in wb.sheetnames:
+        return None
+    rows = list(wb["Cookstove_Typology"].iter_rows(values_only=True))
+    if not rows:
+        return None
+    hdr = [str(h).strip() if h is not None else "" for h in rows[0]]
+    need = ["questionnaire_code", "iso_emission_tier", "efficiency_tier", "stove_group"]
+    if any(n not in hdr for n in need):
+        return None
+    ix = {n: hdr.index(n) for n in need}
+    emit, efcy, grp = [], [], []
+    for r in rows[1:]:
+        if not r or r[ix["questionnaire_code"]] is None:
+            continue
+        for c in str(r[ix["questionnaire_code"]]).replace(";", ",").split(","):
+            c = c.strip()
+            if not c:
+                continue
+            c = str(int(float(c)))
+            g = str(r[ix["stove_group"]] or "").strip().lower()
+            if g in STOVE_GROUP_NUM:
+                grp.append(f"{c}:{STOVE_GROUP_NUM[g]}")
+            elif g:
+                print(f"WARNING: unknown stove_group '{g}' for code {c} (ignored)")
+            if r[ix["iso_emission_tier"]] is not None:
+                emit.append(f"{c}:{int(r[ix['iso_emission_tier']])}")
+            if r[ix["efficiency_tier"]] is not None:
+                efcy.append(f"{c}:{int(r[ix['efficiency_tier']])}")
+    return {"emit": " ".join(emit), "efcy": " ".join(efcy), "group": " ".join(grp)}
+
 
 def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=None, data_dir=None):
     base_dir = Path(__file__).resolve().parent.parent
@@ -92,6 +131,16 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
         f'global tariff_utility   "{tariff["utility"]}"',
         ""
     ]
+
+    # Cookstove tiers from the workbook (Cookstove_Typology) - no hard-coded stove mapping in the do-files
+    st = read_stove_typology(calibration_path) if calibration_path.exists() else None
+    if st:
+        lines += ["* Cookstove typology from the calibration workbook (code:value pairs on SEC_G_Q05)",
+                  f'global stove_emit_map  "{st["emit"]}"',
+                  f'global stove_efcy_map  "{st["efcy"]}"',
+                  f'global stove_group_map "{st["group"]}"', ""]
+    else:
+        print("WARNING: no Cookstove_Typology sheet; stove maps not written (Stata build will stop).")
 
     # Raw modules
     raw_mods = cfg.get("raw_modules", {})

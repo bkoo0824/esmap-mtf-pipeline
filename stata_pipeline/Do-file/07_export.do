@@ -477,9 +477,11 @@
 	* Cooking time by gender (min/day)
 	capture confirm variable cooktime_female cooktime_male
 	if !_rc {
-		svy: mean cooktime_female cooktime_male
+		* separate estimations: avoids listwise deletion of HHs missing one gender
+		svy: mean cooktime_female
 		scalar json_WOMEN_COOK_TIME = e(b)[1,1]
-		scalar json_MEN_COOK_TIME   = e(b)[1,2]
+		svy: mean cooktime_male
+		scalar json_MEN_COOK_TIME   = e(b)[1,1]
 	}
 	else di as error " NOTE: no cooking-time variables (no time-use module): WOMEN/MEN_COOK_TIME not exported."
 
