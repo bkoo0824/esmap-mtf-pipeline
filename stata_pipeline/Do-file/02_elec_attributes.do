@@ -209,27 +209,11 @@
 		global qa_imp_`stub' = r(N)
 	}
 	** Missing value imputation (cluster mode for grid; tech mode for others)
-	sort SEC_A_Q05
-	foreach tech_code in 1 {         // grid: cluster-level imputation
-		foreach stub in durd dure {
-			egen mode_`stub'_`tech_code' = mode(elc_`stub'_tier) ///
-				if SEC_C_Q162 == `tech_code', min by(SEC_A_Q05)
-			replace elc_`stub'_tier = mode_`stub'_`tech_code' ///
-				if SEC_C_Q162 == `tech_code' & elc_`stub'_tier == .
-		}
-	}
-	foreach tech_code in 4 5 6 {     // solar types: technology-level imputation
-		foreach stub in durd dure {
-			egen mode_`stub'_`tech_code' = mode(elc_`stub'_tier) ///
-				if SEC_C_Q162 == `tech_code', min
-			replace elc_`stub'_tier = mode_`stub'_`tech_code' ///
-				if SEC_C_Q162 == `tech_code' & elc_`stub'_tier == .
-		}
-	}
+	* No imputation of day/evening availability: a missing part is excluded and the other part decides.
+	* Households with both parts missing keep a missing availability tier (excluded from the aggregate minimum).
 
 	** Aggregate availability tier = min(day, evening)
-	egen elc_avbl_tier = rmin(elc_durd_tier elc_dure_tier) ///
-		if elc_durd_tier != . & elc_dure_tier != .
+	egen elc_avbl_tier = rmin(elc_durd_tier elc_dure_tier)   // rmin skips a missing part
 	lab val elc_avbl_tier tier
 	lab var elc_avbl_tier "Electricity: Availability Tier (min of day & evening)"
 

@@ -1608,24 +1608,10 @@ class MTFMasterBuilder:
         elc_dure.loc[(dur_eve < 2) & (dur_eve >= 1)] = 1.0
         elc_dure.loc[dur_eve < 1] = 0.0
 
-        if "SEC_A_Q05" in df.columns:
-            grid_m = (q162 == 1)
-            for s_var in [elc_durd, elc_dure]:
-                for ea, grp in df[grid_m].groupby("SEC_A_Q05"):
-                    ea_m = s_var.loc[grp.index].dropna().mode()
-                    if not ea_m.empty:
-                        s_var.loc[grp.index] = s_var.loc[grp.index].fillna(ea_m.min())
+        # No imputation of day/evening availability: a missing part is excluded and the other part decides.
 
-        for scode in [4, 5, 6]:
-            sm = (q162 == scode)
-            for s_var in [elc_durd, elc_dure]:
-                smode = s_var.loc[sm].dropna().mode()
-                if not smode.empty:
-                    s_var.loc[sm] = s_var.loc[sm].fillna(smode.min())
-
-        valid_avbl = elc_durd.notna() & elc_dure.notna()
-        elc_avbl = pd.Series(np.nan, index=df.index)
-        elc_avbl.loc[valid_avbl] = pd.concat([elc_durd, elc_dure], axis=1).min(axis=1).loc[valid_avbl]
+        # min over the available parts (NaN only when both are missing)
+        elc_avbl = pd.concat([elc_durd, elc_dure], axis=1).min(axis=1, skipna=True)
         df["elc_avbl_tier"] = elc_avbl
 
         # Reliability Tier (grid/mini-grid only)
