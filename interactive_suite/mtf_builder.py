@@ -30,8 +30,11 @@ except ImportError:
 class MTFMasterBuilder:
     """Compiles raw Survey Solutions modules into an authoritative MTF Master Dataset."""
 
-    def __init__(self, raw_dir: Optional[Path] = None, config_path: Optional[Path] = None):
+    def __init__(self, raw_dir: Optional[Path] = None, config_path: Optional[Path] = None,
+                 calibration_path: Optional[Path] = None):
         self.base_dir = Path(__file__).resolve().parent.parent
+        # When given (mtf.py always gives it), ONLY this workbook is used: no search, no fallbacks.
+        self.calibration_path = Path(calibration_path) if calibration_path else None
         self.raw_dir = Path(raw_dir) if raw_dir else self._find_raw_dir()
         self.config = self._load_config(config_path)
         self.excel_recodes: Dict[str, Dict[str, Any]] = {}
@@ -61,6 +64,15 @@ class MTFMasterBuilder:
                     if ("roster" in fname or "household" in fname or "hh" in fname or "energy" in fname) and "master" not in fname:
                         return c
         return Path("..") if ((Path("..") / "hhroster.dta").exists() or (Path("..") / "section_a1_hh_roster.dta").exists() or (Path("..") / "sec_a1_hh_roster.dta").exists()) else Path("Data")
+
+    # canonical country name + ISO3, keyed by lower-case letters only
+    COUNTRY_TABLE = {
+        "liberia": ("Liberia", "LBR"), "nigeria": ("Nigeria", "NGA"), "mozambique": ("Mozambique", "MOZ"),
+        "mali": ("Mali", "MLI"), "guineabissau": ("Guinea-Bissau", "GNB"), "gambia": ("Gambia", "GMB"),
+        "thegambia": ("Gambia", "GMB"), "namibia": ("Namibia", "NAM"), "rwanda": ("Rwanda", "RWA"),
+        "ethiopia": ("Ethiopia", "ETH"), "kenya": ("Kenya", "KEN"), "sierraleone": ("Sierra Leone", "SLE"),
+        "zambia": ("Zambia", "ZMB"), "uganda": ("Uganda", "UGA"), "somalia": ("Somalia", "SOM"),
+    }
 
     @staticmethod
     def _col(df: pd.DataFrame, col_name: str, default: Any = np.nan) -> pd.Series:
@@ -152,21 +164,18 @@ class MTFMasterBuilder:
                 
                 if cfg.get("country"):
                     c_name = cfg["country"]
-                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB"}
+                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB", "Mozambique": "MOZ", "Mali": "MLI", "Sierra Leone": "SLE", "Zambia": "ZMB", "Uganda": "UGA", "Somalia": "SOM"}
                     cfg["country_iso3"] = iso_map.get(c_name, c_name[:3].upper())
                     cfg["master_dta"] = f"MTF_2024_HH_{c_name}_Master.dta"
             except Exception as e:
                 pass
 
         if not cfg.get("country"):
-            cfg["country"] = "Guinea-Bissau"
-            cfg["country_iso3"] = "GNB"
-            cfg["survey_year"] = 2024
-            cfg["master_dta"] = "MTF_2024_HH_Guinea-Bissau_Master.dta"
-            cfg["currency"] = "XOF"
-            cfg["usd_rate"] = 605.0
-            cfg["lifeline_tariff"] = 128.0
-            cfg["basic_kwh_bundle"] = 365.0
+            raise ValueError(
+                "Country could not be determined (no country_config.yaml, no calibration workbook with a "
+                "Country Name, no 'country' column or recognisable file name). No default country is "
+                "assumed: add config/country_config.yaml or name the data file '<Country>_MTF_...dta'."
+            )
 
         if "raw_modules" not in cfg:
             cfg["raw_modules"] = {
@@ -186,6 +195,21 @@ class MTFMasterBuilder:
                 "time_use": {"primary": "section_i_time_use_roster.dta", "fallbacks": ["time_use.dta"]},
                 "appliances": {"primary": "section_f_appliance_roster.dta", "fallbacks": ["appliances.dta", "appliance.dta"]}
             }
+        # ISO3 must always accompany the country (it keys the tariff table): derive it from the
+        # country name when the config / workbook did not supply it.
+        if cfg.get("country") and not cfg.get("country_iso3"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"], cfg["country_iso3"] = self.COUNTRY_TABLE[key]
+            else:
+                print(f"[!] ISO3 code for '{cfg['country']}' is unknown: set 'country_iso3' in country_config.yaml "
+                      "or in the calibration workbook (Instructions_&_Metadata).")
+        elif cfg.get("country"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"] = self.COUNTRY_TABLE[key][0]   # canonical spelling, e.g. Guinea-Bissau
+        if cfg.get("country") and not cfg.get("master_dta"):
+            cfg["master_dta"] = f"MTF_{cfg.get('survey_year', 2024)}_HH_{cfg['country']}_Master.dta"
         return cfg
 
     def _resolve_file(self, mod_key: str) -> Optional[Path]:
@@ -283,6 +307,9 @@ class MTFMasterBuilder:
 
         candidates = [
             # 1. Target country-specific calibration workbook
+            self.base_dir / "Tools" / f"mtf_calibration_{cname}.xlsx",
+            self.base_dir / "Tools" / f"mtf_calibration_{iso3}.xlsx",
+            self.base_dir / f"MTF_{self.config.get('country', '')}_Calibration.xlsx",
             self.raw_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             self.base_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             Path(f"MTF_{cname.capitalize()}_Calibration.xlsx"),
@@ -294,14 +321,15 @@ class MTFMasterBuilder:
             Path(f"mtf_calibration_{iso3}.xlsx"),
             Path(f"mtf_calibration_{cname}.xlsx"),
             # 2. Project standard calibration workbook
+            self.base_dir / "Tools" / "mtf_calibration_standard.xlsx",
             self.base_dir / "config" / "mtf_calibration_standard.xlsx",
             self.raw_dir / "mtf_calibration_standard.xlsx",
             Path("mtf_calibration_standard.xlsx"),
             self.base_dir / "config" / "mtf_calibration.xlsx",
             self.raw_dir / "mtf_calibration.xlsx",
             Path("mtf_calibration.xlsx"),
-            # 3. Example Reference fallback
-            self.base_dir / "examples" / "guinea_bissau_reference" / "mtf_calibration_guinea_bissau.xlsx",
+            # (The Guinea-Bissau example workbook is intentionally NOT a fallback: its recodes and
+            #  stove typology belong to that country only.)
             # 4. Legacy Fallbacks
             self.base_dir / "config" / "other_specify_calibration.xlsx",
             self.base_dir / "Tools" / "other_specify_calibration.xlsx",
@@ -309,16 +337,50 @@ class MTFMasterBuilder:
             Path("other_specify_calibration.xlsx")
         ]
 
+        if self.calibration_path is not None:
+            if not self.calibration_path.exists():
+                raise FileNotFoundError(f"Calibration workbook not found: {self.calibration_path}")
+            candidates = [self.calibration_path]
         for c in candidates:
             if not c.exists():
                 continue
             try:
                 xl = pd.ExcelFile(c)
 
+                # Country-specific sheets (recodes, stove typology) are applied ONLY if this
+                # workbook belongs to the country being processed. A generic/standard workbook
+                # (pre-filled for another country) contributes only the multi-country tariff table.
+                wb_country = ""
+                if "Instructions_&_Metadata" in xl.sheet_names:
+                    try:
+                        meta = xl.parse("Instructions_&_Metadata", header=None)
+                        for _, mrow in meta.iterrows():
+                            if str(mrow.iloc[0]).strip().lower() == "country name":
+                                wb_country = str(mrow.iloc[1]).strip().lower().replace(" ", "_").replace("-", "_")
+                                break
+                    except Exception:
+                        wb_country = ""
+                fname = c.name.lower()
+                applies = bool(cname) and (
+                    wb_country in (cname, iso3)
+                    or cname in fname.replace("-", "_")
+                    or (iso3 and f"_{iso3}" in fname)
+                )
+                if not applies:
+                    print(f"[*] Calibration workbook {c.name} is not specific to '{self.config.get('country')}': "
+                          f"using its National_Tariff_Benchmark only (no recodes / stove typology).")
+
                 # A. Ingest Other_Specify_Recodes
-                if "Other_Specify_Recodes" in xl.sheet_names:
+                if applies and "Other_Specify_Recodes" in xl.sheet_names:
                     df_cal = xl.parse("Other_Specify_Recodes")
-                    code_col = "coordinator_approved_code" if "coordinator_approved_code" in df_cal.columns and df_cal["coordinator_approved_code"].notna().any() else "suggested_target_code"
+                    # Per row: a coordinator override wins, otherwise the suggested code (column J) applies.
+                    # (Previously, one override anywhere in the sheet silently disabled every suggested code.)
+                    code_col = "suggested_target_code"
+                    if "coordinator_approved_code" in df_cal.columns and "suggested_target_code" in df_cal.columns:
+                        df_cal = df_cal.copy()
+                        df_cal["_code"] = df_cal["coordinator_approved_code"].where(
+                            df_cal["coordinator_approved_code"].notna(), df_cal["suggested_target_code"])
+                        code_col = "_code"
                     if "variable_name" in df_cal.columns and "raw_text_response" in df_cal.columns and code_col in df_cal.columns:
                         valid_rows = df_cal[df_cal[code_col].notna()]
                         for _, row in valid_rows.iterrows():
@@ -338,7 +400,7 @@ class MTFMasterBuilder:
                         print(f"[*] Dynamic Recodes Active: Ingested {len(valid_rows)} recodes from {c.name}")
 
                 # B. Ingest Cookstove_Typology
-                if "Cookstove_Typology" in xl.sheet_names:
+                if applies and "Cookstove_Typology" in xl.sheet_names:
                     df_cs = xl.parse("Cookstove_Typology")
                     if "questionnaire_code" in df_cs.columns:
                         for _, r in df_cs.iterrows():
@@ -377,12 +439,13 @@ class MTFMasterBuilder:
                             matched = df_tf[df_tf["iso3"].astype(str).str.upper().str.strip() == iso3.upper()]
                             if not matched.empty:
                                 val = float(matched.iloc[0]["tariff_per_kwh_local"])
-                                self.tariff_per_kwh = val
+                                if not hasattr(self, "tariff_per_kwh"):   # highest-priority workbook wins
+                                    self.tariff_per_kwh = val
                                 print(f"[*] Dynamic Tariff Benchmark Active: Loaded {val} local currency/kWh from {c.name} [Sheet: National_Tariff_Benchmark]")
                     except Exception as tf_err:
                         print(f"[!] Note: Could not parse National_Tariff_Benchmark from {c}: {tf_err}")
 
-                if self.excel_recodes or self.cookstove_typology or hasattr(self, "tariff_per_kwh"):
+                if (self.excel_recodes or self.cookstove_typology) and hasattr(self, "tariff_per_kwh"):
                     return
             except Exception as e:
                 print(f"[!] Note: Could not read calibration from {c}: {e}")
@@ -453,6 +516,41 @@ class MTFMasterBuilder:
         print("=" * 70)
         return self.df_master
 
+    @staticmethod
+    def _label_text(path, col, index):
+        """Value-label text of `col` (lower-case), aligned to `index`; None if unlabeled."""
+        try:
+            t = pd.read_stata(path, columns=[col], convert_categoricals=True)[col]
+        except Exception:
+            return None
+        if not isinstance(t.dtype, pd.CategoricalDtype):
+            return None
+        return t.astype(object).where(t.notna(), None).astype(str).str.lower().reindex(index) if len(t) == len(index) else None
+
+    @staticmethod
+    def _classify_education(lbl):
+        """Data-driven education tier (0 none, 1 primary, 2 secondary, 3 higher) from label text."""
+        t = pd.Series(np.nan, index=lbl.index)
+        l = lbl.fillna("")
+        t[l.str.contains(r"pre-?school|nursery|koran|no (?:formal )?(?:school|educ)|none|never|other|outro|nenhum")] = 0.0
+        t[l.str.contains(r"primary|elementary|basic ?1|1-6|1st cycle|fundamental")] = 1.0
+        t[l.str.contains(r"secondary|basic ?7|7-9|lower sec|junior|middle|2nd cycle|3rd cycle|high school")] = 2.0
+        t[l.str.contains(r"technical|vocation|tertiary|higher|universit|college|post-?sec|bachelor|master")] = 3.0
+        t[l.str.strip().isin(["", "nan", "none_", "don't know", "refused"]) & t.isna()] = np.nan
+        return t
+
+    @staticmethod
+    def _classify_marital(lbl):
+        """Data-driven marital groups; same precedence as the Stata export."""
+        l = lbl.fillna("")
+        g = pd.Series(None, index=lbl.index, dtype=object)
+        g[l.str.contains(r"single")] = "single"
+        g[l.str.contains(r"married|cohabit|union|partner")] = "married"
+        g[l.str.contains(r"never|unmarried")] = "single"
+        g[l.str.contains(r"divorc|separat")] = "divsep"
+        g[l.str.contains(r"widow")] = "widow"
+        return g
+
     def _process_demographics(self) -> pd.DataFrame:
         f_path = self._resolve_file("hhroster")
         if not f_path:
@@ -505,24 +603,33 @@ class MTFMasterBuilder:
         edu_raw = heads["SEC_A1_Q8"] if "SEC_A1_Q8" in heads.columns else (heads["SEC_B_Q05"] if "SEC_B_Q05" in heads.columns else None)
         if edu_raw is not None:
             q7 = heads.get("SEC_A1_Q7", pd.Series(np.nan, index=heads.index))
+            edu_col = "SEC_A1_Q8" if "SEC_A1_Q8" in heads.columns else "SEC_B_Q05"
+            lbl = self._label_text(f_path, edu_col, df_raw.index)
             edu_tier = pd.Series(np.nan, index=heads.index)
-            if edu_raw.max() > 6:
-                # Full Survey Solutions CAPI 35-grade education scale
-                edu_tier.loc[edu_raw.isin([1, 2]) | (q7 == 2)] = 0.0
-                edu_tier.loc[edu_raw.between(3, 9)] = 1.0
-                edu_tier.loc[edu_raw.between(10, 16)] = 2.0
-                edu_tier.loc[edu_raw.between(17, 35)] = 3.0
+            if lbl is not None:
+                edu_tier = self._classify_education(lbl.loc[heads.index])
+                if "SEC_A1_Q7" in heads.columns:   # "ever attended school?" -> No means no education
+                    q7l = self._label_text(f_path, "SEC_A1_Q7", df_raw.index)
+                    if q7l is not None:
+                        edu_tier[q7l.loc[heads.index].str.strip().isin(["no", "não", "nao", "non"])] = 0.0
+                unk = edu_raw[edu_tier.isna() & edu_raw.notna()].unique().tolist()
+                if unk:
+                    print(f"  [WARN] education codes not classifiable from labels: {unk}")
             else:
-                edu_tier.loc[edu_raw.isin([1, 555]) | q7.isin([0, 2])] = 0.0
-                edu_tier.loc[edu_raw == 2] = 1.0
-                edu_tier.loc[edu_raw.isin([3, 4])] = 2.0
-                edu_tier.loc[edu_raw.isin([5, 6])] = 3.0
+                print("  [WARN] education variable has no value labels; head education left missing (n/a)")
             heads_clean["hh_head_educ"] = edu_tier
             heads_clean["head_educ_none"] = np.where(edu_tier.notna(), (edu_tier == 0).astype(float), np.nan)
             heads_clean["head_educ_prim"] = np.where(edu_tier.notna(), (edu_tier == 1).astype(float), np.nan)
             heads_clean["head_educ_sec"]  = np.where(edu_tier.notna(), (edu_tier == 2).astype(float), np.nan)
             heads_clean["head_educ_high"] = np.where(edu_tier.notna(), (edu_tier == 3).astype(float), np.nan)
 
+        mcol = "SEC_B_Q04" if "SEC_B_Q04" in heads.columns else ("SEC_A1_Q10" if "SEC_A1_Q10" in heads.columns else None)
+        if mcol:
+            mlbl = self._label_text(f_path, mcol, df_raw.index)
+            if mlbl is not None:
+                grp = self._classify_marital(mlbl.loc[heads.index])
+                for g in ["single", "married", "widow", "divsep"]:
+                    heads_clean[f"head_marital_{g}"] = np.where(grp.notna(), (grp == g).astype(float), np.nan)
         df_demo = hhsize.merge(heads_clean, on="interview__id", how="left")
         return df_demo
 
@@ -571,15 +678,14 @@ class MTFMasterBuilder:
                 else:
                     df["strata_id"] = 1
 
-            # PSU: Standard SEC_A_Q06 (or SEC_A_Q07) mapped to 1..N
+            # PSU: variable named in the country config (psu_var), mapped to 1..N
             if "psu_id" not in df.columns:
-                ea_col = "SEC_A_Q06" if "SEC_A_Q06" in df.columns else ("SEC_A_Q07" if "SEC_A_Q07" in df.columns else None)
-                if ea_col:
-                    unique_psus = sorted(df[ea_col].dropna().unique())
-                    psu_df = pd.DataFrame({ea_col: unique_psus, "psu_id": range(1, len(unique_psus) + 1)})
-                    df = df.merge(psu_df, on=ea_col, how="left")
-                else:
-                    df["psu_id"] = 1
+                ea_col = self.config.get("psu_var")
+                if not ea_col or ea_col not in df.columns:
+                    raise ValueError(f"psu_var '{ea_col}' (country_config.yaml) not found in the data: cannot define sampling units.")
+                unique_psus = sorted(df[ea_col].dropna().unique())
+                psu_df = pd.DataFrame({ea_col: unique_psus, "psu_id": range(1, len(unique_psus) + 1)})
+                df = df.merge(psu_df, on=ea_col, how="left")
 
             # Population weight
             if "hhsize" in df.columns:
@@ -604,16 +710,12 @@ class MTFMasterBuilder:
             elif "hh_wt" not in admin.columns:
                 admin["hh_wt"] = 1.0
 
-            # PSU (Standard: SEC_A_Q06 EA code across MTF surveys)
+            # PSU: variable named in the country config (psu_var); no guessing
             if "psu_id" not in admin.columns:
-                if "SEC_A_Q06" in admin.columns:
-                    admin["psu_id"] = admin["SEC_A_Q06"]
-                elif "SEC_A_Q07" in admin.columns:
-                    admin["psu_id"] = admin["SEC_A_Q07"]
-                elif "ea_code" in admin.columns:
-                    admin["psu_id"] = admin["ea_code"]
-                else:
-                    admin["psu_id"] = admin.get("SEC_A_Q05", pd.Series(range(1, len(admin) + 1), index=admin.index))
+                pv = self.config.get("psu_var")
+                if not pv or pv not in admin.columns:
+                    raise ValueError(f"psu_var '{pv}' (country_config.yaml) not found in admin_info: cannot define sampling units.")
+                admin["psu_id"] = admin[pv]
 
             # Urban/Rural Locality: 1=Urban, 2=Rural
             if "loc_urban_rural" not in admin.columns:
@@ -837,7 +939,7 @@ class MTFMasterBuilder:
         # Generate Population-Weighted Quintiles matching Stata xtile
         valid_pop = df["pop_wt"].notna()
         q_series = pd.Series(np.nan, index=df.index)
-        q_series.loc[valid_pop] = self._compute_weighted_quintiles(df.loc[valid_pop, "exp_total_yr"], df.loc[valid_pop, "pop_wt"])
+        q_series.loc[valid_pop] = self._compute_weighted_quintiles(df.loc[valid_pop, "exp_pc_yr"], df.loc[valid_pop, "pop_wt"])  # per-capita, as Stata 00_build
         df["hh_exp_quintile"] = q_series
 
         # Audit reference: Household-level total expenditure with household weights
@@ -874,14 +976,7 @@ class MTFMasterBuilder:
         if "SEC_G_Q05_oth" in stoves.columns:
             # Apply dynamic Excel recodes if available
             stoves = self._apply_excel_recodes(stoves, "SEC_G_Q05", "SEC_G_Q05_oth")
-            stoves.loc[stoves["SEC_G_Q05_oth"].astype(str).str.lower().str.strip().isin([
-                "fogareiro", "fugão a carvão", "fogareiro com carvão", "figareiro",
-                "fogão de carvão", "fogadeiro", "construído com pesas de ferro para cozinhar", "fogadero"
-            ]), "SEC_G_Q05"] = 2
-            stoves.loc[stoves["SEC_G_Q05_oth"].isin(["Fire wood", "Wood", "open fire on the ground"]), "SEC_G_Q05"] = 1
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "four plate stove", "SEC_G_Q05"] = 19
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "Gas-Eletric stove", "SEC_G_Q05"] = 23
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "Traditional stove", "SEC_G_Q05"] = 22
+            # (country-specific other-specify text rules live in the calibration workbook only)
 
         if "SEC_G_Q05" in stoves.columns:
             stoves.loc[stoves["SEC_G_Q05"].isin([555, 96]), "SEC_G_Q05"] = np.nan
@@ -928,35 +1023,28 @@ class MTFMasterBuilder:
         emit_agg["weighted_emit_tier"] = np.floor(ratio + 0.5).clip(0, 5)
         df = df.merge(emit_agg[["interview__id", "weighted_emit_tier", "stove_count"]], on="interview__id", how="left")
 
-        # Stacking summary: clean_stove, ics, trad_stove, stove_stacking
+        # Stacking summary (same definitions as Stata 00_build_master_dataset.do, section C):
+        # clean = emission tier >= 4, ICS = tier 3, traditional = tier 0; stacking = owns >= 2 stoves
         try:
-            stype_code = pd.Series(np.nan, index=stoves.index)
-            stype_code.loc[stype.isin([1, 2, 3, 5, 22])] = 1.0
-            stype_code.loc[stype.isin([4, 6, 7, 8, 9, 20, 21])] = 2.0
-            stype_code.loc[stype.isin([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23])] = 3.0
-            stoves["stove_type_cat"] = stype_code
-
-            counts = stoves.groupby("interview__id").size() - 1
-            stoves["stacking_num"] = stoves["interview__id"].map(counts)
-            wide = stoves.pivot(index="interview__id", columns="cookstoves__id", values=["stove_type_cat", "stacking_num"])
-            wide.columns = [f"{col}_{int(val)}" for col, val in wide.columns]
-            if "stacking_num_1" in wide.columns:
-                wide["stove_stacking"] = wide["stacking_num_1"] + 1.0
-            else:
-                wide["stove_stacking"] = 1.0
-
-            s_cols = [c for c in wide.columns if c.startswith("stove_type_cat_")]
-            wide["clean_stove"] = wide[s_cols].isin([3]).any(axis=1).astype(float)
-            wide["ics"] = wide[s_cols].isin([2]).any(axis=1).astype(float)
-            wide["trad_stove"] = wide[s_cols].isin([1]).any(axis=1).astype(float)
-
-            df = df.merge(wide[["clean_stove", "ics", "trad_stove", "stove_stacking"]].reset_index(), on="interview__id", how="left")
-            df["clean_stove"] = df["clean_stove"].fillna(0.0)
-            df["ics"] = df["ics"].fillna(0.0)
-            df["trad_stove"] = df["trad_stove"].fillna(0.0)
-            df["stove_stacking"] = df["stove_stacking"].fillna(0.0)
-        except Exception:
-            pass
+            has_type = stoves["SEC_G_Q05"].notna() if "SEC_G_Q05" in stoves.columns else pd.Series(True, index=stoves.index)
+            g = pd.DataFrame({
+                "interview__id": stoves["interview__id"],
+                "is_clean": (stoves["emit_tier"] >= 4).astype(float),
+                "is_trad": (stoves["emit_tier"] == 0).astype(float),
+                "is_ics": (stoves["emit_tier"] == 3).astype(float),
+                "has_type": has_type.astype(float),
+            }).groupby("interview__id").agg(clean_stove=("is_clean", "max"), trad_stove=("is_trad", "max"),
+                                            ics=("is_ics", "max"), num_stoves=("has_type", "sum")).reset_index()
+            g["stove_stacking"] = (g["num_stoves"] >= 2).astype(float)
+            g["multi_biomass_stacking"] = ((g["stove_stacking"] == 1) & (g["clean_stove"] == 0)).astype(float)
+            g["stacking_dilution"] = ((g["clean_stove"] == 1) & ((g["trad_stove"] == 1) | (g["ics"] == 1))).astype(float)
+            cols = ["clean_stove", "ics", "trad_stove", "stove_stacking", "multi_biomass_stacking", "stacking_dilution"]
+            df = df.drop(columns=[c for c in cols if c in df.columns]).merge(g[["interview__id"] + cols], on="interview__id", how="left")
+            for c in cols:
+                df[c] = df[c].fillna(0.0)
+            df["own_both_stoves"] = ((df["clean_stove"] == 1) & (df["trad_stove"] == 1)).astype(float)  # as 06_analytical_enhancements.do
+        except Exception as exc:
+            print(f"  [WARN] stove stacking summary not computed: {exc}")
 
         return df
 
@@ -1082,14 +1170,7 @@ class MTFMasterBuilder:
                 stoves = stoves[~stoves["SEC_G_Q03"].isin(["Does not cook", "microwave oven"])]
             
             if "SEC_G_Q05_oth" in stoves.columns:
-                stoves.loc[stoves["SEC_G_Q05_oth"].astype(str).str.lower().str.strip().isin([
-                    "fogareiro", "fugão a carvão", "fogareiro com carvão", "figareiro",
-                    "fogão de carvão", "fogadeiro", "construído com pesas de ferro para cozinhar", "fogadero"
-                ]), "SEC_G_Q05"] = 2
-                stoves.loc[stoves["SEC_G_Q05_oth"].isin(["Fire wood", "Wood", "open fire on the ground"]), "SEC_G_Q05"] = 1
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "four plate stove", "SEC_G_Q05"] = 19
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "Gas-Eletric stove", "SEC_G_Q05"] = 23
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "Traditional stove", "SEC_G_Q05"] = 22
+                stoves = self._apply_excel_recodes(stoves, "SEC_G_Q05", "SEC_G_Q05_oth")
 
             if "SEC_G_Q05" in stoves.columns:
                 stoves.loc[stoves["SEC_G_Q05"].isin([555, 96]), "SEC_G_Q05"] = np.nan
@@ -1224,6 +1305,10 @@ class MTFMasterBuilder:
             cs_emit.loc[mainstove.isin([3]) & cs_emit.isna()] = 3.0
             cs_emit.loc[mainstove.isin([4, 8]) & cs_emit.isna()] = 4.0
             cs_emit.loc[mainstove.isin([5, 6, 7]) & cs_emit.isna()] = 5.0
+        # As Stata 04: time-weighted emission tier across all stoves first, main-stove mapping as fallback, then 0
+        if "weighted_emit_tier" in df.columns:
+            cs_emit = df["weighted_emit_tier"].where(df["weighted_emit_tier"].notna(), cs_emit)
+        cs_emit = cs_emit.fillna(0.0)
         df["cs_emit_tier"] = cs_emit
 
         # 3. Ventilation & Exposure Tier (cs_exp_tier)
@@ -1261,7 +1346,7 @@ class MTFMasterBuilder:
         cs_exp.loc[(cs_emit == 1) & (vent_tier == 2)] = 0.0
         cs_exp.loc[(cs_emit == 0) & (vent_tier == 5)] = 1.0
         cs_exp.loc[(cs_emit == 0) & vent_tier.isin([2, 3])] = 0.0
-        cs_exp.loc[cs_exp.isna() & vent_tier.isna() & mainstove.notna()] = cs_emit.loc[cs_exp.isna() & vent_tier.isna() & mainstove.notna()]
+        cs_exp.loc[cs_exp.isna() & vent_tier.isna()] = cs_emit.loc[cs_exp.isna() & vent_tier.isna()]   # as Stata 04 (incl. households without a stove: emission tier 0)
 
         trad_mode = cs_exp.loc[mainstove == 2].mode()
         if not trad_mode.empty:
@@ -1310,10 +1395,14 @@ class MTFMasterBuilder:
 
         # Safety Tier
         q23 = df["SEC_G_Q23"] if "SEC_G_Q23" in df.columns else pd.Series(np.nan, index=df.index)
-        cs_sfty = pd.Series(5.0, index=df.index)
-        cs_sfty.loc[q23 == 1] = 0.0
-        cs_sfty.loc[q23.isin([2, 5, 7])] = 2.0
-        cs_sfty.loc[q23.isin([3, 4, 6])] = 3.0
+        if q23.notna().any():
+            cs_sfty = pd.Series(5.0, index=df.index)
+            cs_sfty.loc[q23 == 1] = 0.0
+            cs_sfty.loc[q23.isin([2, 5, 7])] = 2.0
+            cs_sfty.loc[q23.isin([3, 4, 6])] = 3.0
+        else:   # question not in this survey: do not invent a tier (min() ignores missing); logged in QA_assumptions.csv
+            print("  [WARN] SEC_G_Q23 (cooking safety) has no responses: cs_sfty_tier left missing (n/a)")
+            cs_sfty = pd.Series(np.nan, index=df.index)
         df["cs_sfty_tier"] = cs_sfty
 
         # Affordability Tier (fuel spend < 5% HH exp)
@@ -1519,34 +1608,20 @@ class MTFMasterBuilder:
         elc_dure.loc[(dur_eve < 2) & (dur_eve >= 1)] = 1.0
         elc_dure.loc[dur_eve < 1] = 0.0
 
-        if "SEC_A_Q05" in df.columns:
-            grid_m = (q162 == 1)
-            for s_var in [elc_durd, elc_dure]:
-                for ea, grp in df[grid_m].groupby("SEC_A_Q05"):
-                    ea_m = s_var.loc[grp.index].dropna().mode()
-                    if not ea_m.empty:
-                        s_var.loc[grp.index] = s_var.loc[grp.index].fillna(ea_m.min())
+        # No imputation of day/evening availability: a missing part is excluded and the other part decides.
 
-        for scode in [4, 5, 6]:
-            sm = (q162 == scode)
-            for s_var in [elc_durd, elc_dure]:
-                smode = s_var.loc[sm].dropna().mode()
-                if not smode.empty:
-                    s_var.loc[sm] = s_var.loc[sm].fillna(smode.min())
-
-        valid_avbl = elc_durd.notna() & elc_dure.notna()
-        elc_avbl = pd.Series(np.nan, index=df.index)
-        elc_avbl.loc[valid_avbl] = pd.concat([elc_durd, elc_dure], axis=1).min(axis=1).loc[valid_avbl]
+        # min over the available parts (NaN only when both are missing)
+        elc_avbl = pd.concat([elc_durd, elc_dure], axis=1).min(axis=1, skipna=True)
         df["elc_avbl_tier"] = elc_avbl
 
         # Reliability Tier (grid/mini-grid only)
         # Grid outage duration (SEC_C_Q30 from Q30a hr + Q30b min)
         q30_hr = df["SEC_C_Q30a"].replace({888: np.nan}).copy() if "SEC_C_Q30a" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q29" in df.columns:
-            q30_hr.loc[df["SEC_C_Q29"] == 111] = 0.0
+            q30_hr.loc[df["SEC_C_Q29"].isin([0, 111])] = 0.0
         q30_min = df["SEC_C_Q30b"].replace({888: np.nan}).copy() if "SEC_C_Q30b" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q29" in df.columns:
-            q30_min.loc[df["SEC_C_Q29"] == 111] = 0.0
+            q30_min.loc[df["SEC_C_Q29"].isin([0, 111])] = 0.0
         q30_min.loc[q30_hr.notna() & q30_min.isna()] = 0.0
         q30_hr.loc[q30_hr.isna() & q30_min.notna()] = 0.0
         df["SEC_C_Q30"] = q30_hr + (q30_min / 60.0)
@@ -1554,10 +1629,10 @@ class MTFMasterBuilder:
         # Mini-grid outage duration (SEC_C_Q68 from Q68a hr + Q68b min)
         q68_hr = df["SEC_C_Q68a"].replace({888: np.nan}).copy() if "SEC_C_Q68a" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q67" in df.columns:
-            q68_hr.loc[df["SEC_C_Q67"] == 111] = 0.0
+            q68_hr.loc[df["SEC_C_Q67"].isin([0, 111])] = 0.0
         q68_min = df["SEC_C_Q68b"].replace({888: np.nan}).copy() if "SEC_C_Q68b" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q67" in df.columns:
-            q68_min.loc[df["SEC_C_Q67"] == 111] = 0.0
+            q68_min.loc[df["SEC_C_Q67"].isin([0, 111])] = 0.0
         q68_min.loc[q68_hr.notna() & q68_min.isna()] = 0.0
         q68_hr.loc[q68_hr.isna() & q68_min.notna()] = 0.0
         df["SEC_C_Q68"] = q68_hr + (q68_min / 60.0)
@@ -1582,14 +1657,7 @@ class MTFMasterBuilder:
         elc_rel.loc[((dis_frq > 3) & (dis_frq <= 14)) | ((dis_frq <= 3) & c_dur_ge2)] = 4.0
         elc_rel.loc[(dis_frq <= 3) & (dis_dur < 2)] = 5.0
 
-        # Cluster mode imputation by SEC_A_Q05
-        if "SEC_A_Q05" in df.columns:
-            for code in [1, 2]:
-                m = (q162 == code)
-                for ea, grp in df[m].groupby("SEC_A_Q05"):
-                    ea_m = elc_rel.loc[grp.index].dropna().mode()
-                    if not ea_m.empty:
-                        elc_rel.loc[grp.index] = elc_rel.loc[grp.index].fillna(ea_m.min())
+        # No imputation: missing stays missing (excluded from the aggregate minimum).
         df["elc_rel_tier"] = elc_rel
         df["dis_frq"] = dis_frq
         df["dis_dur"] = dis_dur
@@ -1606,11 +1674,6 @@ class MTFMasterBuilder:
         elc_qual = pd.Series(np.nan, index=df.index)
         elc_qual.loc[appl_dam == 1] = 3.0
         elc_qual.loc[appl_dam == 0] = 5.0
-        for code in [1, 2]:
-            m = (q162 == code)
-            ov_qual = elc_qual.loc[m].mode()
-            if not ov_qual.empty:
-                elc_qual.loc[m & elc_qual.isna()] = ov_qual.iloc[0]
         df["elc_qual_tier"] = elc_qual
 
         # Formality Tier (grid/mini-grid only)
@@ -1646,7 +1709,14 @@ class MTFMasterBuilder:
         df["elc_sft_tier"] = elc_sft
 
         # Affordability Tier (365 kWh < 5% HH exp)
-        tariff_avg = getattr(self, "tariff_per_kwh", 2.7072)
+        if not hasattr(self, "tariff_per_kwh"):
+            raise ValueError(
+                f"No electricity tariff found for ISO3 '{self.config.get('country_iso3')}'. Add a row to the "
+                "'National_Tariff_Benchmark' sheet of the country calibration workbook "
+                "(columns: iso3, tariff_per_kwh_local). The affordability tier is never computed with "
+                "another country's tariff."
+            )
+        tariff_avg = self.tariff_per_kwh
         cost_365 = tariff_avg * 365.0
         share_365 = cost_365 / df["exp_total_yr"].clip(lower=1.0)
         elc_affrd = pd.Series(5.0, index=df.index)
@@ -1678,11 +1748,9 @@ class MTFMasterBuilder:
         """Under-the-grid spatial analytics, connection barriers, and WTP demand curves."""
         df = df_base.copy()
 
-        # Under-the-Grid Analytics (clustered by Locality/EA name SEC_A_Q05 if available, else psu_id)
-        if "SEC_A_Q05" in df.columns:
-            df["ea_grid_present"] = df.groupby("SEC_A_Q05")["grid_hh"].transform("max")
-        else:
-            df["ea_grid_present"] = df.groupby("psu_id")["grid_hh"].transform("max")
+        # Under-the-Grid Analytics: an enumeration area (PSU) counts as electrified when at least one
+        # sampled household in it is grid-connected; every household in such an EA is "under the grid".
+        df["ea_grid_present"] = df.groupby("psu_id")["grid_hh"].transform("max")
         df["under_the_grid"] = (df["ea_grid_present"] == 1).astype(int)
         df["under_grid_unconnected"] = ((df["ea_grid_present"] == 1) & (df["grid_hh"] == 0)).astype(int)
 
@@ -1710,7 +1778,7 @@ class MTFMasterBuilder:
         df["wtp_grid_12m"] = np.where(d_valid, wtp_12m_cond.astype(float), np.nan)
         # Cumulative waived: connected at 12M or accepts 100% subsidy (Rule 6.5)
         df["wtp_grid_waived"] = np.where(d_valid, (wtp_12m_cond | (q_d7 == 1)).astype(float), np.nan)
-        df["wtp_grid_never"] = np.where((df["grid_hh"] == 0) & q_d7.notna(), (q_d7 == 2).astype(float), np.nan)
+        df["wtp_grid_never"] = np.where(d_valid, (df["wtp_grid_waived"] == 0).astype(float), np.nan)
 
         # Grid WTP by Randomized Price Point
         df = df.copy()
@@ -1723,7 +1791,7 @@ class MTFMasterBuilder:
             df[f"wtp_grid_p{p_code}_6m"] = np.where(mask_p, ((q_d3 == 1) | (q_d4 == 1) | (q_d5 == 1)).astype(float), np.nan)
             df[f"wtp_grid_p{p_code}_12m"] = np.where(mask_p, wtp_p_12m.astype(float), np.nan)
             df[f"wtp_grid_p{p_code}_waived"] = np.where(mask_p, (wtp_p_12m | (q_d7 == 1)).astype(float), np.nan)
-            df[f"wtp_grid_p{p_code}_never"] = np.where((df["grid_hh"] == 0) & (np.isclose(rand_pct, pct_val, atol=0.01)) & q_d7.notna(), (q_d7 == 2).astype(float), np.nan)
+            df[f"wtp_grid_p{p_code}_never"] = np.where(mask_p, (df[f"wtp_grid_p{p_code}_waived"] == 0).astype(float), np.nan)
 
         # WTP Solar (Cumulative adoption demand curve)
         q_e2 = self._col(df, "SEC_E_Q02", np.nan)
@@ -1735,7 +1803,7 @@ class MTFMasterBuilder:
         df["wtp_solar_6m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1)).astype(float), np.nan)
         df["wtp_solar_12m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1) | (q_e4 == 1)).astype(float), np.nan)
         df["wtp_solar_24m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1) | (q_e4 == 1) | (q_e5 == 1)).astype(float), np.nan)
-        df["wtp_solar_never"] = np.where(q_e5.notna(), (q_e5 == 2).astype(float), np.nan)
+        df["wtp_solar_never"] = np.where(e_valid, (df["wtp_solar_24m"] == 0).astype(float), np.nan)  # as Stata 06: no acceptance at any term
 
         # Solar WTP by System Tier and Subsidy Level
         sys_col = self._col(df, "solar_system", np.nan)
@@ -1788,7 +1856,21 @@ class MTFMasterBuilder:
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         print(f"[*] Exporting compiled MTF Master dataset to: {output_path.resolve()}...")
-        self.df_master.to_stata(output_path, write_index=False, version=118)
+        # Keep the survey's own region (admin-1) value labels so downstream steps take region
+        # names from the data instead of a hard-coded country list.
+        vlabels = {}
+        try:
+            f_admin = self._resolve_file("admin_info")
+            if f_admin is not None and "SEC_A_Q01" in self.df_master.columns:
+                with pd.io.stata.StataReader(f_admin) as rd:
+                    rd.read(convert_categoricals=False)
+                    lab = rd.value_labels().get("SEC_A_Q01")
+                if lab:
+                    vlabels["SEC_A_Q01"] = {int(k): str(v)[:80] for k, v in lab.items()}
+        except Exception as lab_err:
+            print(f"[!] Could not carry region value labels into the master dataset: {lab_err}")
+        self.df_master.to_stata(output_path, write_index=False, version=118,
+                                value_labels=vlabels if vlabels else None)
         print(f"✓ Successfully wrote {len(self.df_master):,} rows and {len(self.df_master.columns):,} columns.")
         return output_path
 

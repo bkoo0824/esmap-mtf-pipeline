@@ -32,7 +32,12 @@
 	*===========================================================================
 
 	* For grid HHs: identify which attribute(s) = binding constraint at < Tier 4
-	foreach attr in cap avbl rel qual affrd leg sft {
+	* Capacity is assumed Tier 5 for grid/mini-grid households (02_elec_attributes.do), not measured:
+	* deficit_cap is therefore left missing and PCT_CAP_LIMITED is not reported.
+	capture drop deficit_cap
+	gen deficit_cap = .
+	lab var deficit_cap "Grid HH capacity deficit: not measured (assumed Tier 5)"
+	foreach attr in avbl rel qual affrd leg sft {
 		capture drop deficit_`attr'
 		gen deficit_`attr' = (elc_`attr'_tier < 4) if elec_tech_type == 1
 		lab var deficit_`attr' "Grid HH deficit: `attr' tier < Tier 4"
@@ -127,6 +132,26 @@
 	gen sl_tier1_stuck = (elec_tech_type == 6 & elc_aggr_tier <= 1)
 	lab var sl_tier1_stuck "Solar Lantern user stuck at Tier 0 or 1"
 
+	*===========================================================================
+	*  OFF-GRID SOLAR SERVICE GROUPS
+	*  SHS  = solar home system: lighting plus appliance services
+	*  LIGHT = lighting-focused systems: solar lighting system (SLS) and solar lantern (SL)
+	*===========================================================================
+	capture drop sg_* solar_grp
+	gen byte sg_adopter = inlist(elec_tech_type, 4, 5, 6) if elec_tech_type < .
+	gen byte solar_grp  = 1 if elec_tech_type == 4
+	replace  solar_grp  = 2 if inlist(elec_tech_type, 5, 6)
+	lab define solar_grp 1 "SHS" 2 "Lighting-focused (SLS + SL)", replace
+	lab val solar_grp solar_grp
+	gen byte sg_shs   = (elec_tech_type == 4)         if sg_adopter == 1
+	gen byte sg_sls   = (elec_tech_type == 5)         if sg_adopter == 1
+	gen byte sg_sl    = (elec_tech_type == 6)         if sg_adopter == 1
+	gen byte sg_light = inlist(elec_tech_type, 5, 6)  if sg_adopter == 1
+	forvalues k = 0/5 {
+		gen byte sg_t`k' = (elc_aggr_tier == `k') if elc_aggr_tier < .
+	}
+	gen byte sg_t2plus = (elc_aggr_tier >= 2) if elc_aggr_tier < .
+
 	gen shs_tier2plus = (elec_tech_type == 4 & elc_aggr_tier >= 2)
 	lab var shs_tier2plus "SHS user achieving Tier 2 or above"
 
@@ -219,7 +244,7 @@
 	gen byte wtp_grid_6m      = (SEC_D_Q03 == 1 | SEC_D_Q04 == 1 | SEC_D_Q05 == 1) if grid_hh == 0 & SEC_D_Q03 < .
 	gen byte wtp_grid_12m     = (SEC_D_Q03 == 1 | SEC_D_Q04 == 1 | SEC_D_Q05 == 1 | SEC_D_Q06 == 1) if grid_hh == 0 & SEC_D_Q03 < .
 	gen byte wtp_grid_waived  = (wtp_grid_12m == 1 | SEC_D_Q07 == 1) if grid_hh == 0 & SEC_D_Q03 < .
-	gen byte wtp_grid_never   = (SEC_D_Q07 == 2) if grid_hh == 0 & SEC_D_Q07 < .
+	gen byte wtp_grid_never   = (wtp_grid_waived == 0) if grid_hh == 0 & SEC_D_Q03 < .   // refuses at every term incl. waived fee (Q07 is asked only of earlier refusers)
 	gen byte refuse_wiring_cost = (SEC_D_Q08 == 1) if SEC_D_Q08 < .
 
 	lab var wtp_grid_upfront "WTP grid connection: upfront"
@@ -517,31 +542,44 @@
 	gen byte head_educ_sec  = (hh_head_educ == 2) if hh_head_educ < .
 	gen byte head_educ_high = (hh_head_educ == 3) if hh_head_educ < .
 
-	gen byte head_marital_single  = (hh_head_marital == 1) if hh_head_marital < .
-	gen byte head_marital_married = (inlist(hh_head_marital, 2, 3, 4)) if hh_head_marital < .
-	gen byte head_marital_widow   = (hh_head_marital == 5) if hh_head_marital < .
-	gen byte head_marital_divsep  = (inlist(hh_head_marital, 6, 7)) if hh_head_marital < .
+	* Marital status groups come from the survey's own value labels (code lists differ by country).
+	gen byte head_marital_single  = 0 if hh_head_marital < .
+	gen byte head_marital_married = 0 if hh_head_marital < .
+	gen byte head_marital_widow   = 0 if hh_head_marital < .
+	gen byte head_marital_divsep  = 0 if hh_head_marital < .
+	quietly levelsof hh_head_marital, local(mar_levels)
+	foreach m of local mar_levels {
+		local lb : label (hh_head_marital) `m'
+		local lb = lower("`lb'")
+		local cls ""
+		if regexm("`lb'", "widow")                      local cls widow
+		else if regexm("`lb'", "divorc|separat")        local cls divsep
+		else if regexm("`lb'", "never|unmarried")       local cls single
+		else if regexm("`lb'", "married|cohabit|union|partner") local cls married
+		else if regexm("`lb'", "single")                local cls single
+		if "`cls'" == "" {
+			di as error " [WARNING] Marital status code `m' ('`lb'') is not classified: excluded from marital shares."
+			replace head_marital_single  = . if hh_head_marital == `m'
+			replace head_marital_married = . if hh_head_marital == `m'
+			replace head_marital_widow   = . if hh_head_marital == `m'
+			replace head_marital_divsep  = . if hh_head_marital == `m'
+		}
+		else {
+			replace head_marital_`cls' = 1 if hh_head_marital == `m'
+			di " Marital code `m' ('`lb'') -> `cls'"
+		}
+	}
 
 
 	*===========================================================================
-	*  ENHANCEMENT 11: 14 REGIONS OF NAMIBIA (SEC_A_Q01)
+	*  ENHANCEMENT 11: ADMIN-1 REGION DUMMIES (from SEC_A_Q01 codes; names from its value labels)
 	*===========================================================================
 
 	capture drop reg_*
-	gen byte reg_kharas       = (SEC_A_Q01 == 1)
-	gen byte reg_erongo       = (SEC_A_Q01 == 2)
-	gen byte reg_hardap       = (SEC_A_Q01 == 3)
-	gen byte reg_kavango_e    = (SEC_A_Q01 == 4)
-	gen byte reg_kavango_w    = (SEC_A_Q01 == 5)
-	gen byte reg_khomas       = (SEC_A_Q01 == 6)
-	gen byte reg_kunene       = (SEC_A_Q01 == 7)
-	gen byte reg_ohangwena    = (SEC_A_Q01 == 8)
-	gen byte reg_omaheke      = (SEC_A_Q01 == 9)
-	gen byte reg_omusati      = (SEC_A_Q01 == 10)
-	gen byte reg_oshana       = (SEC_A_Q01 == 11)
-	gen byte reg_oshikoto     = (SEC_A_Q01 == 12)
-	gen byte reg_otjozondjupa = (SEC_A_Q01 == 13)
-	gen byte reg_zambezi      = (SEC_A_Q01 == 14)
+	quietly levelsof SEC_A_Q01, local(reg_levels_06)
+	foreach r of local reg_levels_06 {
+		gen byte reg_`r' = (SEC_A_Q01 == `r') if SEC_A_Q01 < .
+	}
 
 
 	*===========================================================================

@@ -22,6 +22,12 @@ Requires: pandas, matplotlib, seaborn, openpyxl
   pip install pandas matplotlib seaborn openpyxl
 """
 
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):  # Windows consoles default to cp1252; never crash on symbols
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import sys
 import os
 import re
@@ -77,6 +83,8 @@ JSON_PATH    = OUTPUT_DIR / "mtf_report_values.json"
 import argparse
 parser = argparse.ArgumentParser(description="ESMAP MTF Visualization Pipeline")
 parser.add_argument("--base-dir", default=None, help="Country working directory")
+parser.add_argument("--json", default=None, help="Explicit mtf_report_values JSON to use")
+parser.add_argument("--xlsx", default=None, help="Explicit indicator workbook (Summary / Full_Indicators) to use")
 _cli_args, _ = parser.parse_known_args()
 
 if _cli_args.base_dir:
@@ -100,6 +108,11 @@ if _cli_args.base_dir:
         XLS_PATH = OUTPUT_DIR / "MTF_Summary.xlsx"
     else:
         XLS_PATH = _xls_candidates[0]
+
+if _cli_args.json:
+    JSON_PATH = Path(_cli_args.json)
+if _cli_args.xlsx:
+    XLS_PATH = Path(_cli_args.xlsx)
 
 try:
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -128,6 +141,41 @@ TIER_COLORS = {
 _SHEETS_CACHE = {}
 _JSON_CACHE = None
 
+# ── DATA-INTEGRITY GUARD ─────────────────────────────────────────────────────
+# Charts must show only values computed from this run's data. A token that is
+# missing (or non-numeric, e.g. "N/A") is returned as NaN -- NEVER as a made-up
+# default -- and is recorded. A chart that touched a missing token is not saved
+# (see save_fig) and is listed in Output/QA_missing_indicators.csv.
+_MISSING_NOW = set()      # tokens missing for the chart currently being drawn
+QA_ROWS = []              # (chart_file, status, missing_tokens)
+
+
+class StrictVals(dict):
+    """dict of report tokens. .get(key, <number>) never fabricates the number."""
+
+    @staticmethod
+    def _bare(key):
+        return str(key).strip("{} ")
+
+    def get(self, key, default=None):
+        bare = self._bare(key)
+        for k in ("{{" + bare + "}}", bare):
+            if dict.__contains__(self, k):
+                v = dict.__getitem__(self, k)
+                if isinstance(default, (int, float)) and not isinstance(default, bool):
+                    try:
+                        f = float(v)
+                    except (TypeError, ValueError):
+                        f = float("nan")
+                    if f != f:
+                        _MISSING_NOW.add(bare)
+                        return float("nan")
+                return v
+        if isinstance(default, (int, float)) and not isinstance(default, bool):
+            _MISSING_NOW.add(bare)
+            return float("nan")
+        return default
+
 def load_sheet(sheet_name: str) -> pd.DataFrame:
     global _SHEETS_CACHE
     if not _SHEETS_CACHE and XLS_PATH.exists():
@@ -145,24 +193,31 @@ def load_json() -> dict:
     if _JSON_CACHE is not None:
         return _JSON_CACHE
     if not JSON_PATH.exists():
-        print(f"[warn] {JSON_PATH} not found — using zeros for JSON values", file=sys.stderr)
-        _JSON_CACHE = {}
+        print(f"[warn] {JSON_PATH} not found — all JSON-driven values are missing (no defaults are substituted)", file=sys.stderr)
+        _JSON_CACHE = StrictVals()
         return _JSON_CACHE
     with open(JSON_PATH, encoding="utf-8") as f:
         raw = f.read().strip()
     raw = re.sub(r',\s*\}', '}', raw)
     try:
-        _JSON_CACHE = json.loads(raw)
+        _JSON_CACHE = StrictVals(json.loads(raw))
     except Exception as e:
         print(f"[warn] JSON parse issue: {e}", file=sys.stderr)
-        _JSON_CACHE = {}
+        _JSON_CACHE = StrictVals()
     return _JSON_CACHE
 
 
 def save_fig(fig, filename: str):
+    if _MISSING_NOW:
+        miss = sorted(_MISSING_NOW)
+        plt.close(fig)
+        QA_ROWS.append((filename, "NOT_SAVED_missing_data", ";".join(miss)))
+        print(f"  ✗ Skipped {filename}: missing data for {', '.join(miss[:6])}{' ...' if len(miss) > 6 else ''}")
+        return
     path = CHARTS_DIR / filename
     fig.savefig(path, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    QA_ROWS.append((filename, "saved", ""))
     print(f"  ✓ Saved {filename}")
 
 
@@ -180,9 +235,9 @@ def chart_elec_tiers():
         # Fallback to JSON values
         j = load_json()
         def_v = {
-            "National (%)": [float(j.get(f"{{{{ELEC_T{t}_NAT}}}}", j.get(f"ELEC_T{t}_NAT", 0))) for t in range(6)],
-            "Urban (%)":    [float(j.get(f"{{{{ELEC_T{t}_URB}}}}", j.get(f"ELEC_T{t}_URB", 0))) for t in range(6)],
-            "Rural (%)":    [float(j.get(f"{{{{ELEC_T{t}_RUR}}}}", j.get(f"ELEC_T{t}_RUR", 0))) for t in range(6)],
+            "National (%)": [float(j.get(f"{{{{ELEC_T{t}_NAT}}}}", j.get(f"ELEC_T{t}_NAT", float("nan")))) for t in range(6)],
+            "Urban (%)":    [float(j.get(f"{{{{ELEC_T{t}_URB}}}}", j.get(f"ELEC_T{t}_URB", float("nan")))) for t in range(6)],
+            "Rural (%)":    [float(j.get(f"{{{{ELEC_T{t}_RUR}}}}", j.get(f"ELEC_T{t}_RUR", float("nan")))) for t in range(6)],
         }
         data = pd.DataFrame(def_v, index=rows)
 
@@ -231,9 +286,9 @@ def chart_cooking_tiers():
     except Exception:
         j = load_json()
         def_v = {
-            "National (%)": [float(j.get(f"{{{{COOK_T{t}_NAT}}}}", j.get(f"COOK_T{t}_NAT", 0))) for t in range(6)],
-            "Urban (%)":    [float(j.get(f"{{{{COOK_T{t}_URB}}}}", j.get(f"COOK_T{t}_URB", 0))) for t in range(6)],
-            "Rural (%)":    [float(j.get(f"{{{{COOK_T{t}_RUR}}}}", j.get(f"COOK_T{t}_RUR", 0))) for t in range(6)],
+            "National (%)": [float(j.get(f"{{{{COOK_T{t}_NAT}}}}", j.get(f"COOK_T{t}_NAT", float("nan")))) for t in range(6)],
+            "Urban (%)":    [float(j.get(f"{{{{COOK_T{t}_URB}}}}", j.get(f"COOK_T{t}_URB", float("nan")))) for t in range(6)],
+            "Rural (%)":    [float(j.get(f"{{{{COOK_T{t}_RUR}}}}", j.get(f"COOK_T{t}_RUR", float("nan")))) for t in range(6)],
         }
         data = pd.DataFrame(def_v, index=rows)
 
@@ -345,19 +400,19 @@ def chart_solar_typology():
 
     categories = ["National", "Urban", "Rural"]
     lantern_shares = [
-        float(vals.get("{{SOLAR_PRIMARY_LANTERN_NAT}}", vals.get("SOLAR_PRIMARY_LANTERN_NAT", 43.2))),
-        float(vals.get("{{SOLAR_PRIMARY_LANTERN_URB}}", vals.get("SOLAR_PRIMARY_LANTERN_URB", 52.0))),
-        float(vals.get("{{SOLAR_PRIMARY_LANTERN_RUR}}", vals.get("SOLAR_PRIMARY_LANTERN_RUR", 40.7)))
+        float(vals.get("{{SOLAR_PRIMARY_LANTERN_NAT}}", vals.get("SOLAR_PRIMARY_LANTERN_NAT", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_LANTERN_URB}}", vals.get("SOLAR_PRIMARY_LANTERN_URB", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_LANTERN_RUR}}", vals.get("SOLAR_PRIMARY_LANTERN_RUR", float("nan"))))
     ]
     sls_shares = [
-        float(vals.get("{{SOLAR_PRIMARY_SLS_NAT}}", vals.get("SOLAR_PRIMARY_SLS_NAT", 47.6))),
-        float(vals.get("{{SOLAR_PRIMARY_SLS_URB}}", vals.get("SOLAR_PRIMARY_SLS_URB", 33.5))),
-        float(vals.get("{{SOLAR_PRIMARY_SLS_RUR}}", vals.get("SOLAR_PRIMARY_SLS_RUR", 51.7)))
+        float(vals.get("{{SOLAR_PRIMARY_SLS_NAT}}", vals.get("SOLAR_PRIMARY_SLS_NAT", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_SLS_URB}}", vals.get("SOLAR_PRIMARY_SLS_URB", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_SLS_RUR}}", vals.get("SOLAR_PRIMARY_SLS_RUR", float("nan"))))
     ]
     shs_shares = [
-        float(vals.get("{{SOLAR_PRIMARY_SHS_NAT}}", vals.get("SOLAR_PRIMARY_SHS_NAT", 9.2))),
-        float(vals.get("{{SOLAR_PRIMARY_SHS_URB}}", vals.get("SOLAR_PRIMARY_SHS_URB", 14.5))),
-        float(vals.get("{{SOLAR_PRIMARY_SHS_RUR}}", vals.get("SOLAR_PRIMARY_SHS_RUR", 7.6)))
+        float(vals.get("{{SOLAR_PRIMARY_SHS_NAT}}", vals.get("SOLAR_PRIMARY_SHS_NAT", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_SHS_URB}}", vals.get("SOLAR_PRIMARY_SHS_URB", float("nan")))),
+        float(vals.get("{{SOLAR_PRIMARY_SHS_RUR}}", vals.get("SOLAR_PRIMARY_SHS_RUR", float("nan"))))
     ]
 
     fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=150)
@@ -388,6 +443,52 @@ def chart_solar_typology():
 
     plt.tight_layout()
     save_fig(fig, "02b_solar_device_breakdown.png")
+
+
+# ─── CHART 2C: OFF-GRID SOLAR SERVICE GROUPS (SHS vs LIGHTING-FOCUSED) ────────
+def chart_solar_service_groups():
+    """
+    Figure 2C: Off-grid solar households split by service level.
+    SHS (lighting + appliances) vs lighting-focused systems (SLS + solar lantern).
+    Left: tier distribution within each group. Right: appliance ownership within each group.
+    """
+    vals = load_json()
+    groups = [("SHS", "SHS\n(lights + appliances)", "#002244"),
+              ("LIGHT", "Lighting-focused\n(SLS + lantern)", "#E8A838")]
+    tiers = [f"Tier {k}" for k in range(6)]
+    tier_vals = {g: [float(vals.get(f"{{{{SOLAR_{g}_T{k}}}}}", float("nan"))) for k in range(6)] for g, _, _ in groups}
+    apps = [("LIGHTS", "Lights"), ("CHARGER", "Phone charger"), ("RADIO", "Radio"), ("TV", "TV"), ("FRIDGE", "Fridge")]
+    app_vals = {g: [float(vals.get(f"{{{{SOLAR_{g}_HAS_{a}}}}}", float("nan"))) for a, _ in apps] for g, _, _ in groups}
+    n_vals = {g: vals.get(f"{{{{SOLAR_{g}_N}}}}", float("nan")) for g, _, _ in groups}
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 5.0), dpi=150)
+    x = np.arange(len(tiers)); w = 0.38
+    for i, (g, label, color) in enumerate(groups):
+        ax1.bar(x + (i - 0.5) * w, tier_vals[g], w, label=f"{label.replace(chr(10), ' ')} (n={n_vals[g]:.0f})" if n_vals[g] == n_vals[g] else label,
+                color=color, edgecolor="#2C3E50", linewidth=0.6)
+        for xi, h in zip(x + (i - 0.5) * w, tier_vals[g]):
+            if h == h and h > 0:
+                ax1.annotate(f"{h:.0f}", (xi, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8)
+    ax1.set_xticks(x); ax1.set_xticklabels(tiers, fontsize=9)
+    ax1.set_ylabel("% of households in group", fontsize=10, fontweight="bold", color=WB_NAVY)
+    ax1.set_title("Electricity tier by solar service group", fontsize=11, fontweight="bold", color=WB_NAVY)
+    ax1.legend(fontsize=8.5, frameon=True)
+
+    x2 = np.arange(len(apps))
+    for i, (g, label, color) in enumerate(groups):
+        ax2.bar(x2 + (i - 0.5) * w, app_vals[g], w, color=color, edgecolor="#2C3E50", linewidth=0.6)
+        for xi, h in zip(x2 + (i - 0.5) * w, app_vals[g]):
+            if h == h:
+                ax2.annotate(f"{h:.0f}", (xi, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8)
+    ax2.set_xticks(x2); ax2.set_xticklabels([a for _, a in apps], fontsize=9)
+    ax2.set_ylabel("% of households owning", fontsize=10, fontweight="bold", color=WB_NAVY)
+    ax2.set_title("Appliance ownership by solar service group", fontsize=11, fontweight="bold", color=WB_NAVY)
+    for ax in (ax1, ax2):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", alpha=0.3, linestyle="--")
+    fig.suptitle("Off-Grid Solar: Home Systems vs Lighting-Focused Systems", fontsize=12.5, fontweight="bold", color=WB_NAVY)
+    plt.tight_layout()
+    save_fig(fig, "02c_solar_service_groups.png")
 
 
 # ─── CHART 4: EXPENDITURE QUINTILE ACCESS CURVE (DUAL Y-AXIS) ─────────────────
@@ -462,13 +563,13 @@ def chart_quintile_access():
 def chart_gender_fueltime():
     jdata = load_json()
 
-    women_min = jdata.get("{{WOMEN_FUEL_TIME}}", 0)
-    men_min   = jdata.get("{{MEN_FUEL_TIME}}", 0)
+    women_min = jdata.get("{{WOMEN_FUEL_TIME}}", float("nan"))
+    men_min   = jdata.get("{{MEN_FUEL_TIME}}", float("nan"))
 
     # Fallback if JSON used plain key names without braces
     if not women_min:
-        women_min = jdata.get("WOMEN_FUEL_TIME", 0)
-        men_min   = jdata.get("MEN_FUEL_TIME", 0)
+        women_min = jdata.get("WOMEN_FUEL_TIME", float("nan"))
+        men_min   = jdata.get("MEN_FUEL_TIME", float("nan"))
 
     categories = ["Women (15+)", "Men (15+)"]
     values     = [float(women_min), float(men_min)]
@@ -618,7 +719,7 @@ def chart_gender_demographics_access():
 
     # Panel B: Electricity Tier Ranking & Credit Access
     metrics = ["Electricity\nAccess Rate", "High Access\n(Tier 4-5)", "WTP Grid\nUpfront", "Access to\nCredit/Loans"]
-    t45_default = g("ELEC_T45_NAT", 0.0)
+    t45_default = g("ELEC_T45_NAT")
     mhh_acc = [g("MHH_ELEC_ACC"), g("MHH_ELEC_T45", t45_default), g("WTP_GRID_UPFRONT_MHH"), g("CREDIT_ACCESS_MHH")]
     fhh_acc = [g("FHH_ELEC_ACC"), g("FHH_ELEC_T45", t45_default), g("WTP_GRID_UPFRONT_FHH"), g("CREDIT_ACCESS_FHH")]
 
@@ -754,8 +855,8 @@ def chart_regional_access_gap():
 def chart_under_the_grid_funnel():
     vals = load_json()
     pop_tot = 100.0
-    under_grid = float(vals.get("UNDER_THE_GRID_NAT", vals.get("EA_GRID_PRESENT_NAT", 57.2)))
-    grid_conn  = float(vals.get("GRID_ACC_NAT", 39.5))
+    under_grid = float(vals.get("UNDER_THE_GRID_NAT", float("nan")))
+    grid_conn  = float(vals.get("GRID_ACC_NAT", float("nan")))
     uptake_rate = float(vals.get("GRID_UPTAKE_NAT", (grid_conn / under_grid * 100) if under_grid > 0 else 69.1))
     deficit_rate = 100.0 - uptake_rate
     unconnected_share = under_grid - grid_conn
@@ -810,18 +911,18 @@ def chart_electricity_source_mix():
         "Dry-Cell Battery / Torch [EXCLUDED]",
         "No Electricity"
     ]
-    grid_share = float(vals.get("SHARE_GRID", vals.get("GRID_ACC_NAT", 24.2)))
-    solar_share = float(vals.get("SHARE_SOLAR", vals.get("SOLAR_ACC_NAT", 39.7)))
-    gen_share = float(vals.get("SHARE_GEN", 0.0))
-    mini_share = float(vals.get("SHARE_MINI", 1.1))
-    rechar_share = float(vals.get("SHARE_RECHAR", 1.4))
-    drycell_share = float(vals.get("SHARE_DRYCELL", 17.3))
-    noelec_share = float(vals.get("SHARE_NOELEC", 16.3))
+    grid_share = float(vals.get("SHARE_GRID", vals.get("GRID_ACC_NAT", float("nan"))))
+    solar_share = float(vals.get("SHARE_SOLAR", vals.get("SOLAR_ACC_NAT", float("nan"))))
+    gen_share = float(vals.get("SHARE_GEN", float("nan")))
+    mini_share = float(vals.get("SHARE_MINI", float("nan")))
+    rechar_share = float(vals.get("SHARE_RECHAR", float("nan")))
+    drycell_share = float(vals.get("SHARE_DRYCELL", float("nan")))
+    noelec_share = float(vals.get("SHARE_NOELEC", float("nan")))
     shares = [grid_share, solar_share, gen_share, mini_share, rechar_share, drycell_share, noelec_share]
     colors = [WB_NAVY, "#F39C12", "#E67E22", "#16A085", "#27AE60", "#BDC3C7", "#95A5A6"]
 
     formal_access = grid_share + solar_share + gen_share + mini_share + rechar_share
-    tier1_access = float(vals.get("{{ELEC_ACC_NAT}}", vals.get("ELEC_ACC_NAT", 46.9)))
+    tier1_access = float(vals.get("{{ELEC_ACC_NAT}}", vals.get("ELEC_ACC_NAT", float("nan"))))
 
     fig, ax = plt.subplots(figsize=(11, 6.2), dpi=150)
     y_pos = np.arange(len(techs))
@@ -859,8 +960,8 @@ def chart_grid_wtp():
         try: return float(v)
         except: return default
 
-    p100_upfront = g("WTP_GRID_P100_UPFRONT", 0.0)
-    p14_upfront  = g("WTP_GRID_P14_UPFRONT", 0.0)
+    p100_upfront = g("WTP_GRID_P100_UPFRONT")
+    p14_upfront  = g("WTP_GRID_P14_UPFRONT")
 
     x_labels = ["Upfront\nCash", "3-Month\nPlan", "6-Month\nPlan", "12-Month\nPlan", "Fee\nWaived"]
     x = np.arange(len(x_labels))
@@ -870,32 +971,32 @@ def chart_grid_wtp():
     # Check if granular price points exist (Option B: 4 benchmark curves)
     if p100_upfront > 0.0 or p14_upfront > 0.0:
         p100 = [
-            g("WTP_GRID_P100_UPFRONT", 35.4),
-            g("WTP_GRID_P100_3M",      67.3),
-            g("WTP_GRID_P100_6M",      78.1),
-            g("WTP_GRID_P100_12M",     89.4),
-            g("WTP_GRID_P100_WAIVED",  92.2),
+            g("WTP_GRID_P100_UPFRONT"),
+            g("WTP_GRID_P100_3M"),
+            g("WTP_GRID_P100_6M"),
+            g("WTP_GRID_P100_12M"),
+            g("WTP_GRID_P100_WAIVED"),
         ]
         p57 = [
-            g("WTP_GRID_P57_UPFRONT", 51.1),
-            g("WTP_GRID_P57_3M",      69.1),
-            g("WTP_GRID_P57_6M",      81.2),
-            g("WTP_GRID_P57_12M",     91.3),
-            g("WTP_GRID_P57_WAIVED",  94.3),
+            g("WTP_GRID_P57_UPFRONT"),
+            g("WTP_GRID_P57_3M"),
+            g("WTP_GRID_P57_6M"),
+            g("WTP_GRID_P57_12M"),
+            g("WTP_GRID_P57_WAIVED"),
         ]
         p29 = [
-            g("WTP_GRID_P29_UPFRONT", 67.9),
-            g("WTP_GRID_P29_3M",      81.1),
-            g("WTP_GRID_P29_6M",      89.8),
-            g("WTP_GRID_P29_12M",     94.1),
-            g("WTP_GRID_P29_WAIVED",  95.5),
+            g("WTP_GRID_P29_UPFRONT"),
+            g("WTP_GRID_P29_3M"),
+            g("WTP_GRID_P29_6M"),
+            g("WTP_GRID_P29_12M"),
+            g("WTP_GRID_P29_WAIVED"),
         ]
         p14 = [
-            g("WTP_GRID_P14_UPFRONT", 73.1),
-            g("WTP_GRID_P14_3M",      89.8),
-            g("WTP_GRID_P14_6M",      91.8),
-            g("WTP_GRID_P14_12M",     93.3),
-            g("WTP_GRID_P14_WAIVED",  93.9),
+            g("WTP_GRID_P14_UPFRONT"),
+            g("WTP_GRID_P14_3M"),
+            g("WTP_GRID_P14_6M"),
+            g("WTP_GRID_P14_12M"),
+            g("WTP_GRID_P14_WAIVED"),
         ]
 
         # Plot 4 benchmark curves
@@ -917,11 +1018,11 @@ def chart_grid_wtp():
     else:
         # Fallback to single pooled curve
         wtp_grid = [
-            g("WTP_GRID_UPFRONT_NAT", 19.6),
-            g("WTP_GRID_3M_NAT",      23.8),
-            g("WTP_GRID_6M_NAT",      32.7),
-            g("WTP_GRID_12M_NAT",     45.5),
-            g("WTP_GRID_WAIVED_NAT",  73.7),
+            g("WTP_GRID_UPFRONT_NAT"),
+            g("WTP_GRID_3M_NAT"),
+            g("WTP_GRID_6M_NAT"),
+            g("WTP_GRID_12M_NAT"),
+            g("WTP_GRID_WAIVED_NAT"),
         ]
         ax.fill_between(x, wtp_grid, alpha=0.10, color=WB_NAVY)
         ax.plot(x, wtp_grid, marker="o", linewidth=3.0, markersize=9,
@@ -960,20 +1061,20 @@ def chart_solar_wtp():
         try: return float(v)
         except: return default
 
-    p100 = [g("WTP_SOLAR_P100_UPFRONT", g("WTP_SOLAR_UPFRONT_NAT", 39.8)),
-            g("WTP_SOLAR_P100_6M",      g("WTP_SOLAR_6M_NAT", 63.0)),
-            g("WTP_SOLAR_P100_12M",     g("WTP_SOLAR_12M_NAT", 63.0)),
-            g("WTP_SOLAR_P100_24M",     g("WTP_SOLAR_24M_NAT", 63.0))]
+    p100 = [g("WTP_SOLAR_P100_UPFRONT", g("WTP_SOLAR_UPFRONT_NAT")),
+            g("WTP_SOLAR_P100_6M",      g("WTP_SOLAR_6M_NAT")),
+            g("WTP_SOLAR_P100_12M",     g("WTP_SOLAR_12M_NAT")),
+            g("WTP_SOLAR_P100_24M",     g("WTP_SOLAR_24M_NAT"))]
 
-    p66  = [g("WTP_SOLAR_P66_UPFRONT", 45.2),
-            g("WTP_SOLAR_P66_6M",      63.4),
-            g("WTP_SOLAR_P66_12M",     63.4),
-            g("WTP_SOLAR_P66_24M",     63.4)]
+    p66  = [g("WTP_SOLAR_P66_UPFRONT"),
+            g("WTP_SOLAR_P66_6M"),
+            g("WTP_SOLAR_P66_12M"),
+            g("WTP_SOLAR_P66_24M")]
 
-    p33  = [g("WTP_SOLAR_P33_UPFRONT", 57.8),
-            g("WTP_SOLAR_P33_6M",      71.8),
-            g("WTP_SOLAR_P33_12M",     71.8),
-            g("WTP_SOLAR_P33_24M",     71.8)]
+    p33  = [g("WTP_SOLAR_P33_UPFRONT"),
+            g("WTP_SOLAR_P33_6M"),
+            g("WTP_SOLAR_P33_12M"),
+            g("WTP_SOLAR_P33_24M")]
 
     x_labels = ["Upfront\nCash", "6-Month\nPlan", "12-Month\nPlan", "24-Month\nPlan"]
     x = np.arange(len(x_labels))
@@ -1028,20 +1129,20 @@ def chart_cookstove_wtp():
         try: return float(v)
         except: return default
 
-    p100 = [g("WTP_COOK_P100_UPFRONT", g("WTP_COOK_UPFRONT_NAT", 42.2)),
-            g("WTP_COOK_P100_6M",      g("WTP_COOK_6M_NAT", 68.6)),
-            g("WTP_COOK_P100_12M",     g("WTP_COOK_12M_NAT", 68.6)),
-            g("WTP_COOK_P100_24M",     68.6)]
+    p100 = [g("WTP_COOK_P100_UPFRONT", g("WTP_COOK_UPFRONT_NAT")),
+            g("WTP_COOK_P100_6M",      g("WTP_COOK_6M_NAT")),
+            g("WTP_COOK_P100_12M",     g("WTP_COOK_12M_NAT")),
+            g("WTP_COOK_P100_24M")]
 
-    p66  = [g("WTP_COOK_P66_UPFRONT", 49.5),
-            g("WTP_COOK_P66_6M",      69.1),
-            g("WTP_COOK_P66_12M",     69.1),
-            g("WTP_COOK_P66_24M",     69.1)]
+    p66  = [g("WTP_COOK_P66_UPFRONT"),
+            g("WTP_COOK_P66_6M"),
+            g("WTP_COOK_P66_12M"),
+            g("WTP_COOK_P66_24M")]
 
-    p33  = [g("WTP_COOK_P33_UPFRONT", 61.7),
-            g("WTP_COOK_P33_6M",      75.5),
-            g("WTP_COOK_P33_12M",     75.5),
-            g("WTP_COOK_P33_24M",     75.5)]
+    p33  = [g("WTP_COOK_P33_UPFRONT"),
+            g("WTP_COOK_P33_6M"),
+            g("WTP_COOK_P33_12M"),
+            g("WTP_COOK_P33_24M")]
 
     if max(p100 + p66 + p33) == 0.0:
         print("  ⚠  chart_cookstove_wtp SKIPPED — no cookstove WTP data in JSON")
@@ -1100,9 +1201,9 @@ def chart_outage_intervals():
         try: return float(v)
         except: return default
 
-    lt3   = g("OUTAGES_LT3_WK", 87.0)
-    b3_14 = g("OUTAGES_3TO14_WK", 13.0)
-    gt14  = g("OUTAGES_GT14_WK", 0.0)
+    lt3   = g("OUTAGES_LT3_WK")
+    b3_14 = g("OUTAGES_3TO14_WK")
+    gt14  = g("OUTAGES_GT14_WK")
 
     intervals = ["Fewer than 3 times / week\n(<3 / week)", "3 to 14 times / week\n(3–14 / week)", "More than 14 times / week\n(>14 / week)"]
     shares = [lt3, b3_14, gt14]
@@ -1138,7 +1239,7 @@ def chart_cookstove_time_use():
         except: return default
 
     stoves = ["3-Stone / Open Fire", "Traditional Charcoal /\nMetal Brazier", "Improved Biomass\nCookstove (ICS)", "LPG Gas Stove"]
-    hours  = [g("HR_3STONE_NAT", 18.0), g("HR_TRAD_NAT", 11.2), g("HR_ICS_NAT", 10.3), g("HR_LPG_NAT", 6.8)]
+    hours  = [g("HR_3STONE_NAT"), g("HR_TRAD_NAT"), g("HR_ICS_NAT"), g("HR_LPG_NAT")]
     colors = ["#C0392B", "#E67E22", "#F39C12", "#27AE60"]
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8), dpi=150)
@@ -1169,11 +1270,11 @@ def chart_wtp_mutually_exclusive_stacked():
         except: return default
 
     # 1. Grid connection
-    g_upfront = g("WTP_GRID_UPFRONT_NAT", 19.6)
-    g_3m_cum  = g("WTP_GRID_3M_NAT", 23.8)
-    g_6m_cum  = g("WTP_GRID_6M_NAT", 32.7)
-    g_12m_cum = g("WTP_GRID_12M_NAT", 45.5)
-    g_waived  = g("WTP_GRID_WAIVED_NAT", 73.7)
+    g_upfront = g("WTP_GRID_UPFRONT_NAT")
+    g_3m_cum  = g("WTP_GRID_3M_NAT")
+    g_6m_cum  = g("WTP_GRID_6M_NAT")
+    g_12m_cum = g("WTP_GRID_12M_NAT")
+    g_waived  = g("WTP_GRID_WAIVED_NAT")
 
     g_m3  = max(0.0, g_3m_cum - g_upfront)
     g_m6  = max(0.0, g_6m_cum - max(g_3m_cum, g_upfront))
@@ -1182,10 +1283,10 @@ def chart_wtp_mutually_exclusive_stacked():
     g_nvr = max(0.0, 100.0 - (g_upfront + g_m3 + g_m6 + g_m12 + g_wvd))
 
     # 2. Solar device
-    s_upfront = g("WTP_SOLAR_UPFRONT_NAT", 20.5)
-    s_6m_cum  = g("WTP_SOLAR_6M_NAT", 28.0)
-    s_12m_cum = g("WTP_SOLAR_12M_NAT", 42.2)
-    s_24m_cum = g("WTP_SOLAR_24M_NAT", 55.0)
+    s_upfront = g("WTP_SOLAR_UPFRONT_NAT")
+    s_6m_cum  = g("WTP_SOLAR_6M_NAT")
+    s_12m_cum = g("WTP_SOLAR_12M_NAT")
+    s_24m_cum = g("WTP_SOLAR_24M_NAT")
 
     s_m3  = 0.0
     s_m6  = max(0.0, s_6m_cum - s_upfront)
@@ -1194,10 +1295,10 @@ def chart_wtp_mutually_exclusive_stacked():
     s_nvr = max(0.0, 100.0 - (s_upfront + s_m6 + s_m12 + s_m24))
 
     # 3. Clean cooking stove
-    c_upfront = g("WTP_COOK_UPFRONT_NAT", 18.7)
-    c_3m_cum  = g("WTP_COOK_3M_NAT", 24.6)
-    c_6m_cum  = g("WTP_COOK_6M_NAT", 36.4)
-    c_12m_cum = g("WTP_COOK_12M_NAT", 44.7)
+    c_upfront = g("WTP_COOK_UPFRONT_NAT")
+    c_3m_cum  = g("WTP_COOK_3M_NAT")
+    c_6m_cum  = g("WTP_COOK_6M_NAT")
+    c_12m_cum = g("WTP_COOK_12M_NAT")
 
     c_m3  = max(0.0, c_3m_cum - c_upfront)
     c_m6  = max(0.0, c_6m_cum - max(c_3m_cum, c_upfront))
@@ -1249,9 +1350,9 @@ def chart_wtp_mutually_exclusive_stacked():
 # ─── CHART 14: COOKSTOVE AND FUEL STACKING DYNAMICS ─────────────────────────
 def chart_stove_stacking_matrix():
     vals = load_json()
-    pct_stacking = float(vals.get("PCT_STOVE_STACKING", 41.2))
-    pct_dilution = float(vals.get("PCT_STACKING_DILUTION", 68.5))
-    clean_own    = float(vals.get("PCT_CLEAN_STOVE_OWNERSHIP", 14.8))
+    pct_stacking = float(vals.get("PCT_STOVE_STACKING", float("nan")))
+    pct_dilution = float(vals.get("PCT_STACKING_DILUTION", float("nan")))
+    clean_own    = float(vals.get("PCT_CLEAN_STOVE_OWNERSHIP", float("nan")))
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5.5), dpi=150)
 
@@ -1301,26 +1402,59 @@ if __name__ == "__main__":
         print(f"[ERROR] {XLS_PATH} not found. Run Stata pipeline first.", file=sys.stderr)
         sys.exit(1)
 
-    chart_elec_tiers()
-    chart_cooking_tiers()
-    chart_solar_typology()
-    chart_elec_radar()
-    chart_quintile_access()
-    chart_gender_fueltime()
-    chart_grid_barriers_wtp()
-    chart_stove_technology_fuels()
-    chart_gender_demographics_access()
-    regional_saved = chart_regional_access_gap()
+    def _run(fn):
+        _MISSING_NOW.clear()
+        n_before = len(QA_ROWS)
+        try:
+            res = fn()
+        except Exception as exc:  # one broken chart must not stop the others
+            _miss = ";".join(sorted(_MISSING_NOW))
+            QA_ROWS.append((fn.__name__, f"ERROR_{type(exc).__name__}",
+                            (f"missing: {_miss} | " if _miss else "") + str(exc)[:200]))
+            print(f"  ✗ {fn.__name__} failed: {exc}")
+            plt.close("all")
+            return None
+        if len(QA_ROWS) == n_before:  # chart returned without calling save_fig
+            QA_ROWS.append((fn.__name__, "no_output", ";".join(sorted(_MISSING_NOW))))
+        return res
+
+    _run(chart_elec_tiers)
+    _run(chart_cooking_tiers)
+    _run(chart_solar_typology)
+    _run(chart_solar_service_groups)
+    _run(chart_elec_radar)
+    _run(chart_quintile_access)
+    _run(chart_gender_fueltime)
+    _run(chart_grid_barriers_wtp)
+    _run(chart_stove_technology_fuels)
+    _run(chart_gender_demographics_access)
+    regional_saved = _run(chart_regional_access_gap)
     if not regional_saved:
         print("  ℹ  Subnational chart omitted (too many regions or CI too wide — see thresholds above).")
-    chart_under_the_grid_funnel()
-    chart_electricity_source_mix()
-    chart_grid_wtp()
-    chart_solar_wtp()
-    chart_cookstove_wtp()
+    _run(chart_under_the_grid_funnel)
+    _run(chart_electricity_source_mix)
+    _run(chart_grid_wtp)
+    _run(chart_solar_wtp)
+    _run(chart_cookstove_wtp)
     # chart_wtp_mutually_exclusive_stacked()  # Dropped from report (redundant with 12a-c cumulative curves)
-    chart_stove_stacking_matrix()
-    chart_outage_intervals()
-    chart_cookstove_time_use()
+    _run(chart_stove_stacking_matrix)
+    _run(chart_outage_intervals)
+    _run(chart_cookstove_time_use)
+
+    qa_path = OUTPUT_DIR / "QA_chart_status.csv"
+    try:
+        import csv
+        with open(qa_path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["chart", "status", "missing_or_error_detail"])
+            w.writerows(QA_ROWS)
+        print(f"  QA chart status written: {qa_path}")
+    except Exception as exc:
+        print(f"  [warn] could not write QA chart status: {exc}")
+    n_skipped = sum(1 for r in QA_ROWS if r[1] != "saved")
+    if n_skipped:
+        print(f"  [!] {n_skipped} chart(s) not produced - see QA_chart_status.csv")
+        if "--strict" in sys.argv:
+            sys.exit(2)
 
     print(f"\n  All publication charts saved to: {CHARTS_DIR}\n")

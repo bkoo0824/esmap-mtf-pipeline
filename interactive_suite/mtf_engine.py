@@ -97,6 +97,46 @@ class MTFEngine:
         self.results: Dict[str, Any] = {}
         self.sheets: Dict[str, pd.DataFrame] = {}
 
+    def _read_calibration_metadata(self, country: Optional[str]) -> Dict[str, Any]:
+        """SURVEY_YEAR / CURRENCY_CODE from the country calibration workbook.
+
+        Used only if the workbook's 'Country Name' matches the detected country, so a
+        template workbook pre-filled for another country is never applied by mistake.
+        """
+        out: Dict[str, Any] = {}
+        if not country:
+            return out
+        try:
+            import openpyxl
+        except ImportError:
+            return out
+        dirs = [self.tools_dir, self.data_path.parent, self.data_path.parent.parent, Path("config"), Path("Tools"), Path("Data"), Path(".")]
+        for d in dirs:
+            if not d or not Path(d).exists():
+                continue
+            for f in list(Path(d).glob("MTF_*_Calibration.xlsx")) + list(Path(d).glob("mtf_calibration*.xlsx")):
+                try:
+                    wb = openpyxl.load_workbook(f, data_only=True, read_only=True)
+                    if "Instructions_&_Metadata" not in wb.sheetnames:
+                        continue
+                    meta = {}
+                    for row in wb["Instructions_&_Metadata"].iter_rows(values_only=True):
+                        if row and len(row) >= 2 and row[0] is not None and row[1] is not None:
+                            meta[str(row[0]).strip().lower()] = str(row[1]).strip()
+                    if meta.get("country name", "").lower() != country.lower():
+                        continue
+                    yr = re.search(r"(19|20)\d\d", meta.get("survey wave / year", ""))
+                    if yr:
+                        out["SURVEY_YEAR"] = int(yr.group(0))
+                    cur = re.search(r"\(([A-Z]{3})\)", meta.get("national currency name & code", ""))
+                    if cur:
+                        out["CURRENCY_CODE"] = cur.group(1)
+                    if out:
+                        return out
+                except Exception:
+                    continue
+        return out
+
     def set_tok(self, key: str, val: Any):
         """Sets calibrated token key formatted as {{KEY}}."""
         self.results["{{" + key + "}}"] = val
@@ -544,14 +584,24 @@ class MTFEngine:
         # =====================================================================
         reg_col = "SEC_A_Q01" if "SEC_A_Q01" in df.columns else ("region" if "region" in df.columns else None)
         s9_rows = []
-        gb_reg_names = {
-            1: "Tombali", 2: "Quinara", 3: "Oio", 4: "Biombo", 5: "BolamaBijags",
-            6: "Bafata", 7: "Gabu", 8: "Cacheu", 10: "SAB_Bissau"
-        }
+        # Region names come from the dataset's own Stata value labels (no country-specific
+        # list is hard-coded). Without labels, a neutral "Region <code>" name is used.
+        reg_names = {}
+        if reg_col and self.data_path.suffix.lower() == ".dta":
+            try:
+                lab_df = pd.read_stata(self.data_path, columns=[reg_col], convert_categoricals=True)
+                if isinstance(lab_df[reg_col].dtype, pd.CategoricalDtype):
+                    pairs = pd.DataFrame({"c": df[reg_col], "l": lab_df[reg_col].astype(str)}).drop_duplicates()
+                    reg_names = {c: l for c, l in zip(pairs["c"], pairs["l"]) if pd.notna(c) and l not in ("nan", "None")}
+            except Exception as lab_err:
+                print(f"    [!] Could not read region value labels ({lab_err}); using 'Region <code>'.")
         if reg_col:
-            for r_code, r_name in gb_reg_names.items():
+            n_regions = 0
+            for r_code in sorted(df[reg_col].dropna().unique()):
+                r_name = reg_names.get(r_code) or f"Region {int(r_code) if float(r_code).is_integer() else r_code}"
                 r_mask = df[reg_col] == r_code
                 if r_mask.sum() == 0: continue
+                n_regions += 1
                 e_rate = svy_pct(elec_acc, w, r_mask)
                 g_rate = svy_pct(grid_hh.astype(float), w, r_mask)
                 s_rate = svy_pct(solar_hh.astype(float), w, r_mask)
@@ -571,13 +621,17 @@ class MTFEngine:
                     "MECS Access (%)": m_rate,
                     "MECS Access [95% CI]": f"{m_rate:.1f}%"
                 })
-                r_tag = r_name.upper().replace(" ", "_")
+                import unicodedata
+                _ascii = unicodedata.normalize("NFKD", r_name).encode("ascii", "ignore").decode()
+                r_tag = re.sub(r"[^A-Z0-9]+", "_", _ascii.upper()).strip("_")
                 self.set_tok(f"REG_{r_tag}_ELEC", e_rate)
                 self.set_tok(f"REG_{r_tag}_GRID", g_rate)
                 self.set_tok(f"REG_{r_tag}_SOLAR", s_rate)
                 self.set_tok(f"REG_{r_tag}_T45", t_rate)
                 self.set_tok(f"REG_{r_tag}_MECS", m_rate)
         self.sheets["Regional_Disagg"] = pd.DataFrame(s9_rows)
+        if reg_col and s9_rows:
+            self.set_tok("ADMIN1_COUNT", n_regions)
 
         # =====================================================================
         # SHEET 10: Gender_Profiles
@@ -618,6 +672,8 @@ class MTFEngine:
             if not (s_dir and s_dir.exists()):
                 continue
             for cal_f in list(s_dir.glob("MTF_*_Calibration.xlsx")) + list(s_dir.glob("mtf_calibration*.xlsx")):
+                if any(t in cal_f.name.lower() for t in ("standard", "template")):
+                    continue  # generic workbooks are pre-filled for another country
                 m = re.match(r"MTF_(.+)_Calibration\.xlsx", cal_f.name)
                 if m and m.group(1).lower() not in ["standard", "template"]:
                     detected_cname = m.group(1).replace("_", " ").title()
@@ -644,10 +700,24 @@ class MTFEngine:
             elif "country" in df.columns:
                 detected_cname = str(df["country"].iloc[0]).strip().title()
             else:
-                detected_cname = "Guinea-Bissau"
+                detected_cname = None  # never assume a country: caller must pass --country
 
-        self.set_tok("COUNTRY_NAME", detected_cname)
-        self.set_tok("COUNTRY", detected_cname)
+        if detected_cname:
+            self.set_tok("COUNTRY_NAME", detected_cname)
+            self.set_tok("COUNTRY", detected_cname)
+        else:
+            print("    [!] Country could not be detected from the calibration workbook or the data; "
+                  "COUNTRY_NAME is NOT set (pass --country to inject_report.py).")
+
+        # ─── SURVEY DESIGN & METADATA TOKENS (all computed from the data / calibration) ──
+        self.set_tok("SAMPLE_SIZE", int(len(df)))
+        if "hh_head_gender" in df.columns:
+            self.set_tok("MHH_SHARE", svy_pct(mhh.astype(float), w))
+            self.set_tok("FHH_SHARE", svy_pct(fhh.astype(float), w))
+        if "strata_id" in df.columns:
+            self.set_tok("STRATA_COUNT", int(df["strata_id"].nunique()))
+        for meta_k, meta_v in self._read_calibration_metadata(detected_cname).items():
+            self.set_tok(meta_k, meta_v)
 
         # ─── COMPREHENSIVE STOVE TYPOLOGY TOKENS ─────────────────────────────────
         stype_col = None
@@ -672,7 +742,10 @@ class MTFEngine:
                 lpg_cond = (mstove == 4).astype(float)
                 elec_cond = (mstove == 5).astype(float)
 
-            clean_cond = lpg_cond + elec_cond
+            if isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object:
+                clean_cond = lpg_cond + elec_cond
+            else:   # as Stata 07: clean = LPG, solar cooker, biogas, biofuel (electric reported separately)
+                clean_cond = mstove.isin([4, 6, 7, 8]).astype(float)
             for s_name, cond_s in [
                 ("STOVE_3STONE", s3_cond), ("STOVE_TRAD", trad_cond),
                 ("STOVE_ICS", ics_cond), ("STOVE_CLEAN", clean_cond), ("STOVE_ELEC", elec_cond)
@@ -683,6 +756,10 @@ class MTFEngine:
                 self.set_tok(f"{s_name}_NAT", svy_pct(cond_s, w))
                 self.set_tok(f"{s_name}_URB", svy_pct(cond_s, w, u))
                 self.set_tok(f"{s_name}_RUR", svy_pct(cond_s, w, r))
+            if not (isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object):
+                _all = mstove.isin([4, 5, 6, 7, 8]).astype(float)   # clean fuel incl. electric (Stata STOVE_CLEAN_ALL)
+                for _sfx, _m in [("N", None), ("U", u), ("R", r)]:
+                    self.set_tok(f"STOVE_CLEAN_ALL_{_sfx}", svy_pct(_all, w, _m) if _m is not None else svy_pct(_all, w))
         elif "clean_stove" in df.columns and "trad_stove" in df.columns:
             cl = df["clean_stove"].astype(float)
             tr = df["trad_stove"].astype(float)
@@ -718,7 +795,7 @@ class MTFEngine:
                 self.set_tok("GRID_MONTHLY_SPEND_MEDIAN", "—")
 
         # ─── POWER OUTAGES BREAKDOWN ───────────────────────────────────────────
-        outage_col = "dis_frq" if "dis_frq" in df.columns else ("SEC_C_Q29" if "SEC_C_Q29" in df.columns else None)
+        outage_col = "SEC_C_Q29" if "SEC_C_Q29" in df.columns else ("dis_frq" if "dis_frq" in df.columns else None)   # grid-household outage count, as Stata 06
         if outage_col:
             q_out = df[outage_col].replace({888: np.nan, 111: 0.0})
             g_conn = grid_hh & q_out.notna()
@@ -739,16 +816,6 @@ class MTFEngine:
             self.set_tok("CREDIT_ACCESS_NAT", svy_pct(c_ser, w))
             self.set_tok("CREDIT_ACCESS_MHH", svy_pct(c_ser, w, mhh))
             self.set_tok("CREDIT_ACCESS_FHH", svy_pct(c_ser, w, fhh))
-
-        if "hh_head_marital" in df.columns:
-            m_stat = df["hh_head_marital"]
-            # 1=Married, 2=Cohabiting, 3=Widowed, 4=Divorced, 5=Separated, 6=Single
-            marr_mask = m_stat.isin([1, 2]).astype(float)
-            wid_mask = (m_stat == 3).astype(float)
-            self.set_tok("HEAD_MARITAL_MARRIED_MHH", svy_pct(marr_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_MARRIED_FHH", svy_pct(marr_mask, w, fhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_MHH", svy_pct(wid_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_FHH", svy_pct(wid_mask, w, fhh))
 
         # Additional analytical indicators (Matching 07_export.do)
         if "women_fuel_min_day" in df.columns:
@@ -771,8 +838,18 @@ class MTFEngine:
         if "cooktime_male" in df.columns:
             self.set_tok("MEN_COOK_TIME", svy_mean_val(df["cooktime_male"], w, decimals=1))
 
+        # Grid-household attribute deficits (Stata 06: deficit_<attr> = elc_<attr>_tier < 4 for grid HHs)
+        if "elec_tech_type" in df.columns:
+            for _a in ["avbl", "rel", "qual", "affrd", "leg", "sft"]:   # capacity is assumed Tier 5 for grid HHs (not measured): no deficit_cap
+                _c = f"elc_{_a}_tier"
+                if f"deficit_{_a}" not in df.columns and _c in df.columns:
+                    df[f"deficit_{_a}"] = np.where(df["elec_tech_type"] == 1, (df[_c] < 4).astype(float), np.nan)
+
         if "stacking_dilution" in df.columns:
-            self.set_tok("PCT_STACKING_DILUTION", svy_pct(df["stacking_dilution"], w))
+            dil = df["stacking_dilution"].astype(float)
+            if "cs_exp_tier" in df.columns:   # as Stata 06: dilution only if exposure tier <= 2
+                dil = ((dil == 1) & (df["cs_exp_tier"] <= 2) & df["cs_exp_tier"].notna()).astype(float)
+            self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w))
         if "own_both_stoves" in df.columns:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["own_both_stoves"], w))
         elif "stove_stacking" in df.columns:
@@ -793,6 +870,32 @@ class MTFEngine:
 
         if "sl_tier1_stuck" in df.columns and "elec_tech_type" in df.columns:
             self.set_tok("PCT_SL_STUCK_T1", svy_pct(df["sl_tier1_stuck"], w, df["elec_tech_type"] == 6))
+
+        # Off-grid solar service groups: SHS (lights + appliances) vs lighting-focused (SLS + SL)
+        if "elec_tech_type" in df.columns and "elc_aggr_tier" in df.columns:
+            tech = df["elec_tech_type"]
+            adopter = tech.isin([4, 5, 6])
+            for tag, m in (("NAT", adopter), ("URB", adopter & u), ("RUR", adopter & r)):
+                if m.sum() == 0:
+                    continue
+                self.set_tok(f"SOLAR_PRIMARY_LANTERN_{tag}", svy_pct((tech == 6).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SLS_{tag}", svy_pct((tech == 5).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_LIGHT_{tag}", svy_pct(tech.isin([5, 6]).astype(float), w, m))
+            tier = df["elc_aggr_tier"]
+            for grp, gm in (("SHS", tech == 4), ("LIGHT", tech.isin([5, 6]))):
+                self.set_tok(f"SOLAR_{grp}_N", int(gm.sum()))
+                if gm.sum() == 0:
+                    continue
+                for k in range(6):
+                    self.set_tok(f"SOLAR_{grp}_T{k}", svy_pct((tier == k).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_T2PLUS", svy_pct((tier >= 2).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_TIER_MEAN", svy_mean_val(tier, w, gm & tier.notna(), decimals=1))
+                for tag, col in (("LIGHTS", "has_lights"), ("CHARGER", "has_charger"), ("RADIO", "has_radio"),
+                                 ("TV", "has_tv"), ("FRIDGE", "has_fridge")):
+                    if col in df.columns:
+                        self.set_tok(f"SOLAR_{grp}_HAS_{tag}", svy_pct(df[col], w, gm))
 
         if "has_any_lights" in df.columns:
             self.set_tok("HAS_ANY_LIGHTS_NAT", svy_pct(df["has_any_lights"], w))
@@ -970,6 +1073,14 @@ class MTFEngine:
         out_p.parent.mkdir(parents=True, exist_ok=True)
         with open(out_p, "w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2, ensure_ascii=False)
+        notes = []
+        _df = getattr(self, "df", None)
+        if _df is not None and "cs_sfty_tier" in _df.columns and _df["cs_sfty_tier"].isna().all():
+            notes.append(("cs_sfty_tier", "Cooking safety question (SEC_G_Q23) not answered/absent: attribute left missing, excluded from the MECS minimum"))
+        if _df is not None and "elc_cap_tier" in _df.columns:
+            notes.append(("elc_cap_tier(grid, mini-grid)", "Capacity is Tier 5 for grid and mini-grid by design (technically no capacity limit; no survey question): PCT_CAP_LIMITED not reported"))
+        if notes:
+            pd.DataFrame(notes, columns=["item", "note"]).to_csv(out_p.parent / "QA_assumptions.csv", index=False, encoding="utf-8")
         print(f"✓ Saved {len(self.results)} Python-computed MTF indicators to JSON: {out_p}")
 
     def print_dashboard(self):
@@ -998,7 +1109,7 @@ class MTFEngine:
 
 def find_latest_calibration_file() -> Optional[Path]:
     """Finds the most recently modified calibration workbook if present across standard directories."""
-    search_dirs = [Path("config"), Path("Tools"), Path("Data"), Path("examples/guinea_bissau_reference"), Path(".."), Path(".")]
+    search_dirs = [Path("config"), Path("Tools"), Path("Data"), Path(".."), Path(".")]
     candidates = []
     for s_dir in search_dirs:
         if s_dir.exists():

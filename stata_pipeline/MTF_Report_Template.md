@@ -166,7 +166,6 @@ All placeholders are replaced dynamically during calibration and report injectio
 {{HAS_ELECTRIC_LIGHTS_NAT}}                    : Households with electric lighting points (%) [JSON: HAS_ELECTRIC_LIGHTS_NAT]
 {{HAS_SOLAR_LIGHTS_NAT}}                       : Households with solar lighting points (%) [JSON: HAS_SOLAR_LIGHTS_NAT]
 {{HAS_ANY_LIGHTS_NAT}}                         : Households with any electric or solar lights (%) [JSON: HAS_ANY_LIGHTS_NAT]
-{{PCT_CAP_LIMITED}}                           : Grid households facing capacity deficit (%) [JSON: PCT_CAP_LIMITED]
 {{GRID_YEARS_NAT/URB/RUR}}                    : Mean years connected to national grid [JSON: GRID_YEARS_NAT/URB/RUR]
 {{GRID_WAIT_DAYS_NAT}}                        : Mean days elapsed to obtain connection [JSON: GRID_WAIT_DAYS_NAT]
 {{GRID_MONTHLY_SPEND_NAT/URB/RUR}}            : Mean monthly grid electricity spending (currency) [JSON: GRID_MONTHLY_SPEND_NAT/URB/RUR]
