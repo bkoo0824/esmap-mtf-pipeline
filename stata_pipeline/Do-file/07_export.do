@@ -1174,6 +1174,9 @@
 	file open qf using "$out_sl/QA_assumptions.csv", write text replace
 	file write qf "item,note" _newline
 	file write qf `"elc_cap_tier (grid; mini-grid),"Capacity assumed Tier 5 for grid and mini-grid households (not measured): PCT_CAP_LIMITED not reported""' _newline
+	foreach st in durd dure rel qual {
+		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (imputed),"${qa_imp_`st'} households had no usable answer; filled with the modal tier of the same technology within SEC_A_Q05 (urban/rural stratum, not the EA cluster)""' _newline
+	}
 	if "$qa_cs_sfty" == "1" file write qf `"cs_sfty_tier,"Cooking safety question (SEC_G_Q23) absent: attribute left missing and excluded from the MECS minimum""' _newline
 	file close qf
 

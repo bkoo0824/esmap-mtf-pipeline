@@ -203,6 +203,11 @@
 	lab val elc_dure_tier tier
 	lab var elc_dure_tier "Evening Availability Tier (18–22h)"
 
+	* QA: count households whose tier is imputed below (reported in QA_assumptions.csv)
+	foreach stub in durd dure {
+		quietly count if inlist(SEC_C_Q162, 1, 4, 5, 6) & elc_`stub'_tier == .
+		global qa_imp_`stub' = r(N)
+	}
 	** Missing value imputation (cluster mode for grid; tech mode for others)
 	sort SEC_A_Q05
 	foreach tech_code in 1 {         // grid: cluster-level imputation
@@ -277,6 +282,8 @@
 	lab val elc_rel_tier tier
 	lab var elc_rel_tier "Electricity: Reliability Tier (grid/mini-grid only)"
 
+	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_rel_tier == .
+	global qa_imp_rel = r(N)
 	** Impute missing via cluster mode
 	sort SEC_A_Q05
 	foreach code in 1 2 {
@@ -301,6 +308,8 @@
 	lab val elc_qual_tier tier
 	lab var elc_qual_tier "Electricity: Quality Tier (voltage damage)"
 
+	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_qual_tier == .
+	global qa_imp_qual = r(N)
 	sort SEC_A_Q05
 	foreach code in 1 2 {
 		local lbl = cond(`code'==1, "grid", "minigrid")
