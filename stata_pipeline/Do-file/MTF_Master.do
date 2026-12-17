@@ -221,20 +221,11 @@ if _rc {
 *  5. REPORT (Python side-car, gated by mtf.py: stale/tariff/country checks)   *
 *==============================================================================*
 capture erase "$output/QA_chart_status.csv"
-if "$mtf_repo" != "" {
-    di _newline "--> Building charts and report via mtf.py (checks inputs first)..."
-    * Python output is not shown in the Stata log, so it is written to a file and echoed back.
-    shell python "$mtf_repo/mtf.py" --country-dir "$user" report --source stata > "$output/log/report_step.log" 2>&1
-    capture noisily type "$output/log/report_step.log"
-    capture confirm file "$output/QA_chart_status.csv"
-    if _rc {
-        di as error "Report step did not complete (no QA_chart_status.csv). See messages above."
-    }
-}
-else {
-    di _newline "NOTE: global mtf_repo not set, so the report step was not run."
-    di "      Run:  python mtf.py --country-dir ""$user"" report --source stata"
-}
+* The report is NOT launched from inside Stata: a Python child process started by
+* Stata's shell can be killed by Windows (exit 3221225786 = Ctrl-C signal). Run it in PowerShell:
+di _newline "--> NEXT (PowerShell, from the mtf_repo folder):"
+di `"      python mtf.py --country-dir "$user" report --source stata"'
+di `"      python mtf.py --country-dir "$user" parity"'
 
 di _newline "========================================================================"
 di "  STATA TRACK COMPLETE"
