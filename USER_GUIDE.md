@@ -4,7 +4,7 @@
 **World Bank Group | Energy Sector Management Assistance Program (ESMAP)**  
 *Global Survey & Access Analytics Team*  
 **Repository:** [https://github.com/bkoo0824/esmap-mtf-pipeline](https://github.com/bkoo0824/esmap-mtf-pipeline)  
-**Lead Contact:** Bryan Koo, Senior Energy Specialist ([bkoo@worldbankgroup.org](mailto:bkoo@worldbankgroup.org))
+**Lead Contact:** Bryan Koo, Senior Energy Specialist (contact via [GitHub issues](https://github.com/bkoo0824/esmap-mtf-pipeline/issues))
 
 ---
 
@@ -120,12 +120,12 @@ When **`MTF_Interactive_Analyzer.ipynb`** is active, click any cell and press **
    - Exports custom cross-tabulations and simulation matrices directly to `MTF_Interactive_Analysis_Output.xlsx`.
 6. **Module 6: 1-Click Diagnostics & Support Dispatcher**
    - If you encounter any unexpected error, execute this cell.
-   - Generates an instant diagnostic log (`mtf_error_report.txt`) recording your environment, data file sizes, and variable integrity, and automatically launches your email client pre-filled to Bryan Koo ([bkoo@worldbankgroup.org](mailto:bkoo@worldbankgroup.org)).
+   - Generates an instant diagnostic log (`mtf_error_report.txt`) recording your environment, data file sizes, and variable integrity, and prints how to get support (an email draft opens only if you set the environment variable `MTF_SUPPORT_EMAIL`).
 
 ### Step 6: 1-Click Error Reporting & Remote Support
 If you encounter any crash or data recognition issue:
 - **1-Click Dispatch:** Double-click **`report_error.bat`** (Windows) or run **`./report_error.sh`** (Mac/Linux).
-- The system automatically captures all environment and data diagnostics into `mtf_error_report.txt` and launches your email client pre-addressed to **Bryan Koo** ([bkoo@worldbankgroup.org](mailto:bkoo@worldbankgroup.org)). Simply attach the generated text file and click send.
+- The system automatically captures all environment and data diagnostics into `mtf_error_report.txt` and prints a link to open a [GitHub issue](https://github.com/bkoo0824/esmap-mtf-pipeline/issues). Review the generated text file and remove anything confidential before attaching it.
 - **Updating the Tools:** When fixes or updates are released, double-click **`update_mtf.bat`** (Windows) or **`update_mtf.sh`** (Mac/Linux).  
   *Your local `Data/` folder and custom output files are 100% safe and will never be overwritten.*
 
@@ -156,11 +156,11 @@ Copy `examples/guinea_bissau_reference/Guinea-Bissau_MTF_Master.do` to your anal
 ```stata
 *======================    1. USER & PATH SETUP   ============================*
 if c(os) == "Windows" {
-    global user "C:/Users/`c(username)'/OneDrive - WBG/1_mtf_energy_global_survey/9_Data analysis_MTF countries/37_Guinea-Bissau"
+    global user "C:/Users/`c(username)'/<projects>/37_Guinea-Bissau"
     global raw_hh "$user/Data"
 }
 else if c(os) == "Unix" {
-    global user "/media/bryan/Bryan/MTF/9_Data analysis_MTF countries/37_Guinea-Bissau"
+    global user "/data/mtf/9_Data analysis_MTF countries/37_Guinea-Bissau"
     global raw_hh "$user/Data"
 }
 
@@ -273,4 +273,4 @@ Yes. After the one-time initial package setup (~30 seconds), the local environme
 No. The repository enforces a strict `.gitignore` policy that blocks all `.dta`, `.xlsx`, and raw survey directories. GitHub hosts open-source code only. Microdata remains securely stored on institutional World Bank drives and local air-gapped disks.
 
 **Q3: What should I do if an error occurs in the interactive analyzer or production engine?**  
-Double-click **`report_error.bat`** (Windows) or run **`./report_error.sh`** (Mac/Linux), or execute **Module 6** inside `MTF_Interactive_Analyzer.ipynb`. The system automatically audits your local environment, generates `mtf_error_report.txt`, and pops up an email composer pre-addressed to [bkoo@worldbankgroup.org](mailto:bkoo@worldbankgroup.org). Attach the file and click send for immediate support.
+Double-click **`report_error.bat`** (Windows) or run **`./report_error.sh`** (Mac/Linux), or execute **Module 6** inside `MTF_Interactive_Analyzer.ipynb`. The system automatically audits your local environment, generates `mtf_error_report.txt`, and prints how to get support (a [GitHub issue](https://github.com/bkoo0824/esmap-mtf-pipeline/issues); an email draft opens only if `MTF_SUPPORT_EMAIL` is set). Review the file for confidential content before attaching it.

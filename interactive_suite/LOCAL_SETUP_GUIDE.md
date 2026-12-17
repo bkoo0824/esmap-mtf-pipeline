@@ -110,11 +110,8 @@ If you encounter any crash, missing variable warning, or unexpected behavior, yo
 - **Mac / Linux:** Run **`./report_error.sh`**.
 - **Automated Workflow:**
   1. The script audits your system environment, Python version, required packages, and `Data/` folder integrity, writing **`mtf_error_report.txt`**.
-  2. Your default email client (Outlook, Mail) automatically opens pre-filled with:
-     - **To:** `bkoo@worldbankgroup.org` (Bryan Koo)
-     - **Subject:** `[ESMAP MTF Support] Diagnostic Report from <Host/User>`
-     - **Body:** Pre-populated diagnostic summary.
-  3. Simply attach the generated `mtf_error_report.txt` file and click **[Send]**!
+  2. If you set the environment variable `MTF_SUPPORT_EMAIL`, your email client opens with a pre-filled draft to that address. Otherwise the script prints the link to open an issue: https://github.com/bkoo0824/esmap-mtf-pipeline/issues
+  3. Review `mtf_error_report.txt` and remove anything confidential before attaching it.
 
 ### [Method 2] Automated Crash Interceptor
 - If `run_engine.bat` stops due to an error, it will automatically catch the traceback, generate `mtf_error_report.txt`, and launch the email composer for you.

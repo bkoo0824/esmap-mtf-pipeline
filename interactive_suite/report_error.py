@@ -9,7 +9,7 @@ Purpose:
   1. Automatically captures comprehensive system, Python environment, library,
      and survey dataset integrity diagnostics into 'mtf_error_report.txt'.
   2. Automatically launches the user's default email client (Outlook, Mail, etc.)
-     with Bryan Koo (bkoo@worldbankgroup.org) pre-filled in the To field, an
+     with the address from MTF_SUPPORT_EMAIL (if set) pre-filled in the To field, an
      informative subject line, and an executive briefing body.
   3. Ensures non-technical team members can report any issue in exactly 1 click.
 """
@@ -24,7 +24,10 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 
 
-SUPPORT_EMAIL = "bkoo@worldbankgroup.org"
+# Optional: set the environment variable MTF_SUPPORT_EMAIL to pre-fill an email draft.
+# Without it, no email address is stored in the code: open a GitHub issue instead.
+SUPPORT_EMAIL = os.environ.get("MTF_SUPPORT_EMAIL", "")
+SUPPORT_ISSUES_URL = "https://github.com/bkoo0824/esmap-mtf-pipeline/issues"
 REPORT_FILENAME = "mtf_error_report.txt"
 
 
@@ -150,6 +153,8 @@ def launch_email_client(report_path: Path, error_snippet: str = ""):
         f"Best regards,\n"
     )
 
+    if not SUPPORT_EMAIL:
+        return False
     mailto_url = f"mailto:{SUPPORT_EMAIL}?subject={urllib.parse.quote(subject)}&body={urllib.parse.quote(body)}"
     try:
         webbrowser.open(mailto_url)
@@ -179,18 +184,16 @@ def main():
     print(f"  Location: {report_file.resolve()}")
     print("-" * 70)
 
-    print("[*] Opening your email client to send report to Bryan Koo...")
+    print("[*] Preparing support options...")
     opened = launch_email_client(report_file, args.error or "")
 
     print("=" * 70)
     if opened:
-        print("📧 An email composer (Outlook / Default Mail) has automatically opened!")
-        print(f"   1. To: {SUPPORT_EMAIL}")
-        print(f"   2. Please attach '{report_file.name}' to the email.")
-        print("   3. Click [Send] to submit the diagnostic report directly to Bryan Koo.")
+        print("An email draft has opened. Attach '%s' and send it." % report_file.name)
     else:
-        print(f"📧 Please attach '{report_file.name}' to an email and send it to:")
-        print(f"   {SUPPORT_EMAIL} (Bryan Koo) via Outlook or MS Teams.")
+        print("To get help, open an issue at:")
+        print("   %s" % SUPPORT_ISSUES_URL)
+        print("Review '%s' first and remove anything confidential before attaching it." % report_file.name)
     print("=" * 70 + "\n")
 
 
