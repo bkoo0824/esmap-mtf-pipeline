@@ -132,6 +132,10 @@ def collect_diagnostics(error_traceback: Optional[str] = None) -> str:
 
 def launch_email_client(report_path: Path, error_snippet: str = ""):
     """Launches default email composer pre-addressed to Bryan Koo."""
+    import os
+    if os.environ.get("CI") or os.environ.get("MTF_NO_EMAIL"):
+        print("[*] CI / MTF_NO_EMAIL set: not opening an email client.")
+        return
     subject = f"[ESMAP MTF Support] Diagnostic Report from {platform.node() or 'Team Member'}"
     body = (
         f"Dear Bryan,\n\n"

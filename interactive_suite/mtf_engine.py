@@ -325,6 +325,11 @@ class MTFEngine:
                 utg = (df["ea_grid_present"] == 1) if "ea_grid_present" in df.columns else (df.groupby("psu_id")["grid_hh"].transform("max") == 1 if "psu_id" in df.columns else None)
                 if utg is None and "under_the_grid" in df.columns:
                     utg = df["under_the_grid"] == 1
+                if utg is None:
+                    # No PSU / grid-presence information in the data: grid uptake
+                    # cannot be computed. Skip it (no token written) rather than crash.
+                    print("    [!] grid_uptake skipped: no ea_grid_present, psu_id or under_the_grid column.")
+                    continue
                 series = grid_hh.astype(float)
                 nat = svy_pct(series, w, utg)
                 urb = svy_pct(series, w, utg & u)
