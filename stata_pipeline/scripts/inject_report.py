@@ -30,6 +30,12 @@ Requires: python-docx, Pillow (optional for Word export)
   pip install python-docx pillow
 """
 
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):  # Windows consoles default to cp1252; never crash on symbols
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import sys
 import json
 import re

@@ -25,6 +25,12 @@ Country folder layout (single working copy per country):
 Principles: nothing optional is skipped silently; every output records what produced it
 (Output/run_manifest.json); reports refuse to build from stale or mismatched inputs.
 """
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):  # Windows consoles default to cp1252; never crash on symbols
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import argparse
 import csv
 import hashlib
@@ -420,6 +426,12 @@ def _stata_manifest(ctx: Ctx):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def _env():
+    import os
+    e = dict(os.environ); e["PYTHONUTF8"] = "1"; e["PYTHONIOENCODING"] = "utf-8"
+    return e
+
+
 def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> int:
     ctx.load_cfg()
     wb_hash = sha256(ctx.workbook) if ctx.workbook.exists() else None
@@ -455,12 +467,12 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
     py = sys.executable
     rc = subprocess.run([py, str(SUITE / "visualize.py"), "--base-dir", str(ctx.dir),
                          "--json", str(json_p), "--xlsx", str(xlsx_p)] + (["--strict"] if strict else []),
-                        cwd=ctx.dir).returncode
+                        cwd=ctx.dir, env=_env()).returncode
     if rc != 0:
         print(f"✗ visualize.py failed (exit {rc})"); return rc
     rc = subprocess.run([py, str(SUITE / "inject_report.py"), "--base-dir", str(ctx.dir), "--country", ctx.country,
                          "--json", str(json_p), "--template", str(template)] + (["--strict"] if strict else []),
-                        cwd=ctx.dir).returncode
+                        cwd=ctx.dir, env=_env()).returncode
     if rc != 0:
         print(f"✗ inject_report.py failed (exit {rc})"); return rc
     update_manifest(ctx, "report", {"source": source, "json": json_p.name, "json_sha256": sha256(json_p), "strict": strict,

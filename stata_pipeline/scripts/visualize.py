@@ -22,6 +22,12 @@ Requires: pandas, matplotlib, seaborn, openpyxl
   pip install pandas matplotlib seaborn openpyxl
 """
 
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):  # Windows consoles default to cp1252; never crash on symbols
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import sys
 import os
 import re

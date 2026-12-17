@@ -645,13 +645,16 @@
 		J`row' = "MECS Access (%)"        K`row' = "MECS Access [95% CI]"
 	local row = 2
 
-	local reg_names Kharas Erongo Hardap Kavango_East Kavango_West Khomas Kunene Ohangwena Omaheke Omusati Oshana Oshikoto Otjozondjupa Zambezi
-	local reg_codes KHARAS ERONGO HARDAP KAVANGO_E KAVANGO_W KHOMAS KUNENE OHANGWENA OMAHEKE OMUSATI OSHANA OSHIKOTO OTJOZONDJUPA ZAMBEZI
-
-	forval r = 1/14 {
-		local rname : word `r' of `reg_names'
-		local rcode : word `r' of `reg_codes'
-		local rdisp = subinstr("`rname'", "_", " ", .)
+	* Regions come from the data: codes of SEC_A_Q01, names from its value labels (no country-specific list).
+	global reg_tok_list ""
+	quietly levelsof SEC_A_Q01, local(reg_levels)
+	foreach r of local reg_levels {
+		local rname : label (SEC_A_Q01) `r'
+		if "`rname'" == "`r'" | "`rname'" == "" local rname "Region `r'"
+		local rcode = upper(ustrregexra(ustrregexra(ustrnormalize("`rname'", "nfd"), "\p{M}", ""), "[^A-Za-z0-9]+", "_"))
+		local rcode = ustrregexra("`rcode'", "^_+|_+$", "")
+		if "`rcode'" == "" local rcode "R`r'"
+		local rdisp "`rname'"
 		putexcel A`row' = "`rdisp'"
 
 		capture {
@@ -722,6 +725,9 @@
 			scalar json_REG_`rcode'_MECS_LL  = `m_ll'
 			scalar json_REG_`rcode'_MECS_UL  = `m_ul'
 			scalar json_REG_`rcode'_MECS_CI  = "`m_ci'"
+		}
+		foreach sfx in ELEC GRID SOLAR T45 MECS {
+			global reg_tok_list "${reg_tok_list} REG_`rcode'_`sfx'"
 		}
 		local row = `row' + 1
 	}
@@ -1026,11 +1032,6 @@
 		WTP_GRID_UPFRONT_MHH WTP_GRID_UPFRONT_FHH WTP_GRID_12M_MHH WTP_GRID_12M_FHH ///
 		WTP_SOLAR_UPFRONT_MHH WTP_SOLAR_UPFRONT_FHH ///
 		COOK_DEC_FEMALE_NAT COOK_DEC_MALE_NAT COOK_DEC_JOINT_NAT ///
-		REG_KHARAS_ELEC REG_ERONGO_ELEC REG_HARDAP_ELEC REG_KAVANGO_E_ELEC REG_KAVANGO_W_ELEC ///
-		REG_KHOMAS_ELEC REG_KUNENE_ELEC REG_OHANGWENA_ELEC REG_OMAHEKE_ELEC REG_OMUSATI_ELEC ///
-		REG_OSHANA_ELEC REG_OSHIKOTO_ELEC REG_OTJOZONDJUPA_ELEC REG_ZAMBEZI_ELEC ///
-		REG_KHOMAS_GRID REG_ERONGO_GRID REG_OHANGWENA_GRID REG_OMUSATI_GRID REG_KAVANGO_E_GRID REG_ZAMBEZI_GRID ///
-		REG_OHANGWENA_SOLAR REG_OMUSATI_SOLAR REG_KAVANGO_E_SOLAR REG_ZAMBEZI_SOLAR ///
 		COPING_SPEND_Q1_UNEL COPING_PCT_Q1_UNEL ///
 		COPING_SPEND_Q1_CONN COPING_PCT_Q1_CONN ///
 		COPING_SPEND_Q3_UNEL COPING_PCT_Q3_UNEL ///
@@ -1063,6 +1064,17 @@
 
 	local first = 1
 	foreach sc of local scalars_list {
+		capture confirm scalar json_`sc'
+		if !_rc {
+			local v = string(scalar(json_`sc'), "%8.1f")
+			if !`first' file write jf "," _newline
+			file write jf `"  "{{`sc'}}": `v'"'
+			local first = 0
+		}
+	}
+
+	* Region tokens generated from the data (names from SEC_A_Q01 value labels)
+	foreach sc of global reg_tok_list {
 		capture confirm scalar json_`sc'
 		if !_rc {
 			local v = string(scalar(json_`sc'), "%8.1f")
