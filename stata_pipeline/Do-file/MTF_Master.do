@@ -102,7 +102,14 @@ if "$harmonization_required" == "" global harmonization_required 1
 *==============================================================================*
 capture log close master_log
 local log_date : display %tdCCYYNNDD date("`c(current_date)'", "DMY")
-log using "$output/log/MTF_${country}_Master_`log_date'.log", name(master_log) text replace
+capture log close _all
+capture log using "$output/log/MTF_${country}_Master_`log_date'.log", name(master_log) text replace
+if _rc {
+    * The day's log is locked (open in an editor/viewer or another Stata session): use a time-stamped name.
+    local log_time = subinstr("`c(current_time)'", ":", "", .)
+    di as error "Log file busy (rc=`=_rc'); writing to a time-stamped log instead."
+    log using "$output/log/MTF_${country}_Master_`log_date'_`log_time'.log", name(master_log) text replace
+}
 
 di "========================================================================"
 di "  ESMAP MTF Master Pipeline (Stata track)"
