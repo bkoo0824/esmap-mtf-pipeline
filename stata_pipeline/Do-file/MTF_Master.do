@@ -112,45 +112,55 @@ capture erase "$output/mtf_report_values.json"
 *==============================================================================*
 *  4. PIPELINE                                                                 *
 *==============================================================================*
-* [0] Master dataset (built from raw modules in Data/ -> Data/wip_hh)
-capture confirm file "$wip_hh/$master_dta"
-if _rc {
-    di "--> [Stage 0] Building master dataset from raw modules..."
+* [0] Clean base master. Stages 1-6 add variables to the master and save it, so a second run on the
+*     same file would fail ("variable already defined"). We therefore keep a base copy
+*     (raw build + harmonization) and restore it at the start of every run.
+*     To force a rebuild from the raw modules: global mtf_rebuild 1  (or remove the _base file).
+global base_master "$wip_hh/_base_$master_dta"
+if "$mtf_rebuild" == "" global mtf_rebuild 0
+capture confirm file "$base_master"
+local have_base = (_rc == 0)
+
+if `have_base' == 1 & $mtf_rebuild == 0 {
+    di "--> [Stage 0] Restoring clean base master (no rebuild): $base_master"
+    copy "$base_master" "$wip_hh/$master_dta", replace
+}
+else {
+    di "--> [Stage 0] Building master dataset from raw modules (overwrites $wip_hh/$master_dta)..."
     do "$scripts/00_build_master_dataset.do"
     capture confirm file "$wip_hh/$master_dta"
     if _rc {
         di as error "Master dataset was not created: $wip_hh/$master_dta"
         exit 601
     }
-}
-else {
-    di "--> [Stage 0] Master dataset found: $wip_hh/$master_dta (rebuild: delete it to force)."
-}
 
-* [0b] Country harmonization (education, stove/fuel recodes). REQUIRED unless disabled.
-capture confirm file "$scripts/00_country_harmonization.do"
-if _rc {
-    if $harmonization_required == 1 {
-        di as error "00_country_harmonization.do not found in $scripts."
-        di as error "Without it, education and other-specify recodes are not applied (silent zeros)."
-        di as error "Provide the file, or set 'global harmonization_required 0' to run without it (logged)."
-        exit 601
-    }
-    di as error "WARNING: running WITHOUT country harmonization (harmonization_required = 0)."
-}
-else {
-    di "--> [Stage 0b] Country harmonization..."
-    * Harmonization works on the dataset in memory and saves it back: load the master first.
-    use "$wip_hh/$master_dta", clear
-    foreach v in SEC_A1_Q7 SEC_A1_Q8 {
-        capture confirm variable `v'
-        if _rc {
-            di as error "Master dataset lacks `v' (needed for education harmonization)."
-            di as error "It was probably built by an older script. Delete $wip_hh/$master_dta and re-run to rebuild."
-            exit 111
+    * [0b] Country harmonization (education, stove/fuel recodes). REQUIRED unless disabled.
+    capture confirm file "$scripts/00_country_harmonization.do"
+    if _rc {
+        if $harmonization_required == 1 {
+            di as error "00_country_harmonization.do not found in $scripts."
+            di as error "Without it, education and other-specify recodes are not applied (silent zeros)."
+            di as error "Provide the file, or set 'global harmonization_required 0' to run without it (logged)."
+            exit 601
         }
+        di as error "WARNING: running WITHOUT country harmonization (harmonization_required = 0)."
     }
-    do "$scripts/00_country_harmonization.do"
+    else {
+        di "--> [Stage 0b] Country harmonization..."
+        * Harmonization works on the dataset in memory and saves it back: load the master first.
+        use "$wip_hh/$master_dta", clear
+        foreach v in SEC_A1_Q7 SEC_A1_Q8 {
+            capture confirm variable `v'
+            if _rc {
+                di as error "Master dataset lacks `v' (needed for education harmonization)."
+                exit 111
+            }
+        }
+        do "$scripts/00_country_harmonization.do"
+    }
+    * Snapshot the clean base for later runs
+    copy "$wip_hh/$master_dta" "$base_master", replace
+    di "--> Base master saved: $base_master"
 }
 
 local stages 01_setup 02_elec_attributes 03_elec_aggregate 04_cooking_attributes 05_cooking_aggregate
