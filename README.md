@@ -29,6 +29,12 @@ If you do not have a Stata license and want to explore MTF microdata, run policy
 
 ---
 
+## 🧭 Country Workflow (v2) and Data Delivery Standard
+
+Run every country from one working folder with the `mtf.py` orchestrator: `check` (preflight), `approve`, `globals`, `build`, `indicators`, `parity`, `report`, or `run`. Step-by-step instructions and the guarantees (no defaults, manifests, stale-input gates) are in [WORKFLOW.md](WORKFLOW.md).
+
+Upstream, the survey firm delivers data under the [MTF Survey Data Delivery Standard](docs/CAPI_DELIVERY_STANDARD.md): file names, labels, keys, design variables and the acceptance check that must pass on receipt.
+
 ## 🔒 Data Privacy & Architecture Protocol
 
 ### Strict Code-Only Policy
