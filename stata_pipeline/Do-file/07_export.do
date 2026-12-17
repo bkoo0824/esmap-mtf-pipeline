@@ -13,23 +13,11 @@
 	*  Output JSON: $out_sl/mtf_report_values.json (placeholder key-values) *
 	**************************************************************************
 
-	* Standalone fallback for paths
-	if "$wip_hh" == "" {
-		if c(username)=="bryan" {
-			global user "/media/bryan/Bryan/MTF/9_Data analysis_MTF countries/30_Namibia/Data Analysis"
-		}
-		if c(username)=="WB453090" {
-			global user "C:\Users\WB453090\OneDrive - WBG\1_mtf_energy_global_survey\9_Data analysis_MTF countries\30_Namibia\Data Analysis"
-		}
-		if c(username)=="wb570814" {
-			global user "C:\Users\wb570814\OneDrive - WBG\Desktop\MTF-desktop\Namibia\Data analysis"
-		}
-		global raw_hh    "$user/Data/household data/Household"
-		global wip_hh    "$user/Data/wip_hh"
-		global clean     "$user/Data/clean"
-		global output    "$user/Output"
-		global scripts   "$user/Do-file/streamlined"
-		global out_sl    "$output/streamlined"
+	* This file must be run from MTF_Master.do (paths and country globals come from there).
+	* No country-specific fallback paths are assumed.
+	if "$wip_hh" == "" | "$out_sl" == "" | "$country" == "" {
+		di as error "07_export.do must be run through MTF_Master.do: path or country globals are not set."
+		exit 601
 	}
 
 	use "$wip_hh/$master_dta", clear
@@ -348,13 +336,51 @@
 
 	* Grid attribute deficits
 	svy, subpop(if elec_tech_type == 1): ///
-		mean deficit_cap deficit_avbl deficit_rel deficit_qual deficit_affrd deficit_leg deficit_sft
-	scalar json_PCT_CAP_LIMITED   = e(b)[1,1] * 100
-	scalar json_PCT_EVE_SHORTAGE  = e(b)[1,2] * 100
+		mean deficit_avbl deficit_rel deficit_qual deficit_affrd deficit_leg deficit_sft
+	* PCT_CAP_LIMITED is not exported: capacity of grid HHs is assumed (Tier 5), not measured.
+	scalar json_PCT_EVE_SHORTAGE  = e(b)[1,1] * 100
 
 	* Solar lanterns stuck at Tier 1
 	svy, subpop(if elec_tech_type == 6): mean sl_tier1_stuck
 	scalar json_PCT_SL_STUCK_T1 = e(b)[1,1] * 100
+
+	* Off-grid solar service groups: SHS vs lighting-focused (SLS + SL)
+	foreach t in NAT URB RUR {
+		local cnd ""
+		if "`t'" == "URB" local cnd " & loc_urban_rural == 1"
+		if "`t'" == "RUR" local cnd " & loc_urban_rural == 2"
+		capture svy, subpop(if sg_adopter == 1`cnd'): mean sg_sl sg_sls sg_shs sg_light
+		if !_rc {
+			matrix SGB = e(b)
+			scalar json_SOLAR_PRIMARY_LANTERN_`t' = SGB[1,1] * 100
+			scalar json_SOLAR_PRIMARY_SLS_`t'     = SGB[1,2] * 100
+			scalar json_SOLAR_PRIMARY_SHS_`t'     = SGB[1,3] * 100
+			scalar json_SOLAR_GRP_SHS_`t'         = SGB[1,3] * 100
+			scalar json_SOLAR_GRP_LIGHT_`t'       = SGB[1,4] * 100
+		}
+	}
+	foreach g in SHS LIGHT {
+		local gi = cond("`g'" == "SHS", 1, 2)
+		quietly count if solar_grp == `gi'
+		scalar json_SOLAR_`g'_N = r(N)
+		capture svy, subpop(if solar_grp == `gi'): mean sg_t0 sg_t1 sg_t2 sg_t3 sg_t4 sg_t5 sg_t2plus elc_aggr_tier ///
+			has_lights has_charger has_radio has_tv has_fridge
+		if !_rc {
+			matrix SGB = e(b)
+			forvalues k = 0/5 {
+				local ci = `k' + 1
+				scalar json_SOLAR_`g'_T`k' = SGB[1,`ci'] * 100
+			}
+			scalar json_SOLAR_`g'_T2PLUS    = SGB[1,7] * 100
+			scalar json_SOLAR_`g'_TIER_MEAN = SGB[1,8]
+			scalar json_SOLAR_`g'_HAS_LIGHTS  = SGB[1,9]  * 100
+			scalar json_SOLAR_`g'_HAS_CHARGER = SGB[1,10] * 100
+			scalar json_SOLAR_`g'_HAS_RADIO   = SGB[1,11] * 100
+			scalar json_SOLAR_`g'_HAS_TV      = SGB[1,12] * 100
+			scalar json_SOLAR_`g'_HAS_FRIDGE  = SGB[1,13] * 100
+		}
+		else di as error " NOTE: no observations for solar group `g': SOLAR_`g'_* not exported."
+	}
 
 	* Outage frequency for grid HHs
 	svy, subpop(if elec_tech_type == 1): mean dis_frq
@@ -449,9 +475,15 @@
 	}
 
 	* Cooking time by gender (min/day)
-	svy: mean cooktime_female cooktime_male
-	scalar json_WOMEN_COOK_TIME = e(b)[1,1]
-	scalar json_MEN_COOK_TIME   = e(b)[1,2]
+	capture confirm variable cooktime_female cooktime_male
+	if !_rc {
+		* separate estimations: avoids listwise deletion of HHs missing one gender
+		svy: mean cooktime_female
+		scalar json_WOMEN_COOK_TIME = e(b)[1,1]
+		svy: mean cooktime_male
+		scalar json_MEN_COOK_TIME   = e(b)[1,1]
+	}
+	else di as error " NOTE: no cooking-time variables (no time-use module): WOMEN/MEN_COOK_TIME not exported."
 
 
 	*===========================================================================
@@ -653,13 +685,21 @@
 		J`row' = "MECS Access (%)"        K`row' = "MECS Access [95% CI]"
 	local row = 2
 
-	local reg_names Kharas Erongo Hardap Kavango_East Kavango_West Khomas Kunene Ohangwena Omaheke Omusati Oshana Oshikoto Otjozondjupa Zambezi
-	local reg_codes KHARAS ERONGO HARDAP KAVANGO_E KAVANGO_W KHOMAS KUNENE OHANGWENA OMAHEKE OMUSATI OSHANA OSHIKOTO OTJOZONDJUPA ZAMBEZI
-
-	forval r = 1/14 {
-		local rname : word `r' of `reg_names'
-		local rcode : word `r' of `reg_codes'
-		local rdisp = subinstr("`rname'", "_", " ", .)
+	* Regions come from the data: codes of SEC_A_Q01, names from its value labels (no country-specific list).
+	global reg_tok_list ""
+	global reg_code_seen ""
+	quietly levelsof SEC_A_Q01, local(reg_levels)
+	foreach r of local reg_levels {
+		local rname : label (SEC_A_Q01) `r'
+		if "`rname'" == "`r'" | "`rname'" == "" local rname "Region `r'"
+		local rcode = upper(ustrregexra(ustrregexra(ustrnormalize("`rname'", "nfd"), "\p{M}", ""), "[^A-Za-z0-9]+", "_"))
+		local rcode = ustrregexra("`rcode'", "^_+|_+$", "")
+		if "`rcode'" == "" local rcode "R`r'"
+		* Stata scalar names are limited to 32 characters (json_REG_<code>_SOLAR_LL): cap the code at 14
+		if length("`rcode'") > 14 local rcode = ustrregexra(substr("`rcode'", 1, 14), "_+$", "")
+		if strpos(" ${reg_code_seen} ", " `rcode' ") > 0 local rcode "`rcode'_`r'"
+		global reg_code_seen "${reg_code_seen} `rcode'"
+		local rdisp "`rname'"
 		putexcel A`row' = "`rdisp'"
 
 		capture {
@@ -731,6 +771,9 @@
 			scalar json_REG_`rcode'_MECS_UL  = `m_ul'
 			scalar json_REG_`rcode'_MECS_CI  = "`m_ci'"
 		}
+		foreach sfx in ELEC GRID SOLAR T45 MECS {
+			global reg_tok_list "${reg_tok_list} REG_`rcode'_`sfx'"
+		}
 		local row = `row' + 1
 	}
 	putexcel save
@@ -756,6 +799,33 @@
 	scalar json_HEAD_AGE_FHH = e(b)[1,1]
 	putexcel C`row' = (e(b)[1,1])
 	local row = `row' + 1
+
+	* National totals for head characteristics and survey design (report tokens)
+	svy: mean hh_head_age
+	scalar json_HEAD_AGE_NAT = e(b)[1,1]
+	capture svy: mean head_educ_none head_educ_prim head_educ_sec head_educ_high credit_access
+	if !_rc {
+		matrix HB = e(b)
+		scalar json_HEAD_EDUC_NONE_NAT = HB[1,1] * 100
+		scalar json_HEAD_EDUC_PRIM_NAT = HB[1,2] * 100
+		scalar json_HEAD_EDUC_SEC_NAT  = HB[1,3] * 100
+		scalar json_HEAD_EDUC_HIGH_NAT = HB[1,4] * 100
+		scalar json_CREDIT_ACCESS_NAT  = HB[1,5] * 100
+	}
+	tempvar sx_mhh sx_fhh
+	gen byte `sx_mhh' = (hh_head_gender == 1) if hh_head_gender < .
+	gen byte `sx_fhh' = (hh_head_gender == 2) if hh_head_gender < .
+	capture svy: mean `sx_mhh' `sx_fhh'
+	if !_rc {
+		scalar json_MHH_SHARE = e(b)[1,1] * 100
+		scalar json_FHH_SHARE = e(b)[1,2] * 100
+	}
+	quietly count
+	scalar json_SAMPLE_SIZE = r(N)
+	quietly levelsof strata_id, local(sx_str)
+	scalar json_STRATA_COUNT = wordcount("`sx_str'")
+	quietly levelsof SEC_A_Q01, local(sx_reg)
+	scalar json_ADMIN1_COUNT = wordcount("`sx_reg'")
 
 	* Demographics & credit dummies
 	local g_vars ///
@@ -1002,6 +1072,14 @@
 		PCT_STOVE_STACKING PCT_STACKING_DILUTION PCT_CLEAN_STOVE_OWNERSHIP ///
 		PCT_CAP_LIMITED PCT_EVE_SHORTAGE PCT_VOLTAGE_DAMAGE ///
 		AVG_OUTAGES_PER_WEEK PCT_SL_STUCK_T1 ///
+		SOLAR_PRIMARY_LANTERN_NAT SOLAR_PRIMARY_LANTERN_URB SOLAR_PRIMARY_LANTERN_RUR SOLAR_PRIMARY_SLS_NAT SOLAR_PRIMARY_SLS_URB SOLAR_PRIMARY_SLS_RUR ///
+		SOLAR_PRIMARY_SHS_NAT SOLAR_PRIMARY_SHS_URB SOLAR_PRIMARY_SHS_RUR SOLAR_GRP_SHS_NAT SOLAR_GRP_LIGHT_NAT SOLAR_GRP_SHS_URB ///
+		SOLAR_GRP_LIGHT_URB SOLAR_GRP_SHS_RUR SOLAR_GRP_LIGHT_RUR SOLAR_SHS_N SOLAR_SHS_T0 SOLAR_SHS_T1 ///
+		SOLAR_SHS_T2 SOLAR_SHS_T3 SOLAR_SHS_T4 SOLAR_SHS_T5 SOLAR_SHS_T2PLUS SOLAR_SHS_TIER_MEAN ///
+		SOLAR_SHS_HAS_LIGHTS SOLAR_SHS_HAS_CHARGER SOLAR_SHS_HAS_RADIO SOLAR_SHS_HAS_TV SOLAR_SHS_HAS_FRIDGE SOLAR_LIGHT_N ///
+		SOLAR_LIGHT_T0 SOLAR_LIGHT_T1 SOLAR_LIGHT_T2 SOLAR_LIGHT_T3 SOLAR_LIGHT_T4 SOLAR_LIGHT_T5 ///
+		SOLAR_LIGHT_T2PLUS SOLAR_LIGHT_TIER_MEAN SOLAR_LIGHT_HAS_LIGHTS SOLAR_LIGHT_HAS_CHARGER SOLAR_LIGHT_HAS_RADIO SOLAR_LIGHT_HAS_TV ///
+		SOLAR_LIGHT_HAS_FRIDGE ///
 		BARRIER_COST_NAT BARRIER_COST_URB BARRIER_COST_RUR ///
 		BARRIER_DIST_NAT BARRIER_DIST_URB BARRIER_DIST_RUR ///
 		BARRIER_TARIFF_NAT BARRIER_TARIFF_URB BARRIER_TARIFF_RUR ///
@@ -1026,6 +1104,8 @@
 		HAS_LIGHTS_NAT HAS_CHARGER_NAT HAS_RADIO_NAT HAS_TV_NAT HAS_FRIDGE_NAT ///
 		HAS_IRON_NAT HAS_FAN_NAT HAS_MICRO_NAT HAS_WASH_NAT HAS_AC_NAT HAS_GEYSER_NAT ///
 		HEAD_AGE_MHH HEAD_AGE_FHH ///
+		HEAD_AGE_NAT HEAD_EDUC_NONE_NAT HEAD_EDUC_PRIM_NAT HEAD_EDUC_SEC_NAT HEAD_EDUC_HIGH_NAT CREDIT_ACCESS_NAT ///
+		MHH_SHARE FHH_SHARE SAMPLE_SIZE STRATA_COUNT ADMIN1_COUNT ///
 		HEAD_EDUC_NONE_MHH HEAD_EDUC_NONE_FHH HEAD_EDUC_PRIM_MHH HEAD_EDUC_PRIM_FHH ///
 		HEAD_EDUC_SEC_MHH HEAD_EDUC_SEC_FHH HEAD_EDUC_HIGH_MHH HEAD_EDUC_HIGH_FHH ///
 		HEAD_MARITAL_SINGLE_MHH HEAD_MARITAL_SINGLE_FHH HEAD_MARITAL_MARRIED_MHH HEAD_MARITAL_MARRIED_FHH ///
@@ -1034,11 +1114,6 @@
 		WTP_GRID_UPFRONT_MHH WTP_GRID_UPFRONT_FHH WTP_GRID_12M_MHH WTP_GRID_12M_FHH ///
 		WTP_SOLAR_UPFRONT_MHH WTP_SOLAR_UPFRONT_FHH ///
 		COOK_DEC_FEMALE_NAT COOK_DEC_MALE_NAT COOK_DEC_JOINT_NAT ///
-		REG_KHARAS_ELEC REG_ERONGO_ELEC REG_HARDAP_ELEC REG_KAVANGO_E_ELEC REG_KAVANGO_W_ELEC ///
-		REG_KHOMAS_ELEC REG_KUNENE_ELEC REG_OHANGWENA_ELEC REG_OMAHEKE_ELEC REG_OMUSATI_ELEC ///
-		REG_OSHANA_ELEC REG_OSHIKOTO_ELEC REG_OTJOZONDJUPA_ELEC REG_ZAMBEZI_ELEC ///
-		REG_KHOMAS_GRID REG_ERONGO_GRID REG_OHANGWENA_GRID REG_OMUSATI_GRID REG_KAVANGO_E_GRID REG_ZAMBEZI_GRID ///
-		REG_OHANGWENA_SOLAR REG_OMUSATI_SOLAR REG_KAVANGO_E_SOLAR REG_ZAMBEZI_SOLAR ///
 		COPING_SPEND_Q1_UNEL COPING_PCT_Q1_UNEL ///
 		COPING_SPEND_Q1_CONN COPING_PCT_Q1_CONN ///
 		COPING_SPEND_Q3_UNEL COPING_PCT_Q3_UNEL ///
@@ -1080,9 +1155,51 @@
 		}
 	}
 
+	* Region tokens generated from the data (names from SEC_A_Q01 value labels)
+	foreach sc of global reg_tok_list {
+		capture confirm scalar json_`sc'
+		if !_rc {
+			local v = string(scalar(json_`sc'), "%8.1f")
+			if !`first' file write jf "," _newline
+			file write jf `"  "{{`sc'}}": `v'"'
+			local first = 0
+		}
+	}
+
 	file write jf _newline `"}"' _newline
 	file close jf
 
-	di " 07_export.do complete (10 sheets + expanded JSON)"
+	* ---- QA: assumptions that stand in for unmeasured attributes ----
+	capture file close qf
+	file open qf using "$out_sl/QA_assumptions.csv", write text replace
+	file write qf "item,note" _newline
+	file write qf `"elc_cap_tier (grid; mini-grid),"Capacity is Tier 5 for grid and mini-grid by design (technically no capacity limit; no survey question): PCT_CAP_LIMITED not reported""' _newline
+	foreach st in durd dure {
+		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (missing, not imputed),"${qa_imp_`st'} eligible households gave no usable answer; this part is left missing and availability uses the other part (daytime/evening)""' _newline
+	}
+	foreach st in rel qual {
+		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (missing, not imputed),"${qa_imp_`st'} grid/mini-grid households gave no usable answer; the attribute is left missing and excluded from the aggregate minimum""' _newline
+	}
+	if "$qa_cs_sfty" == "1" file write qf `"cs_sfty_tier,"Cooking safety question (SEC_G_Q23) absent: attribute left missing and excluded from the MECS minimum""' _newline
+	file close qf
+
+	* ---- Run manifest: lets mtf.py and the report step verify what produced these results ----
+	quietly count
+	local n_obs = r(N)
+	capture file close mf
+	file open mf using "$out_sl/stata_run_manifest.json", write text replace
+	file write mf "{" _newline
+	file write mf `"  "country": "$country","' _newline
+	file write mf `"  "country_iso3": "$country_iso3","' _newline
+	file write mf `"  "tariff_per_kwh": ${tariff_per_kwh},"' _newline
+	file write mf `"  "tariff_source": "${tariff_source}","' _newline
+	file write mf `"  "master_dta": "$master_dta","' _newline
+	file write mf `"  "n_households": `n_obs',"' _newline
+	file write mf `"  "stata_version": "`c(stata_version)'","' _newline
+	file write mf `"  "run_date": "`c(current_date)' `c(current_time)'""' _newline
+	file write mf "}" _newline
+	file close mf
+
+	di " 07_export.do complete (10 sheets + expanded JSON + run manifest)"
 	di " Excel: `xls'"
 	di " JSON:  `json_out'"

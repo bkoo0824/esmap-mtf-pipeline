@@ -203,28 +203,17 @@
 	lab val elc_dure_tier tier
 	lab var elc_dure_tier "Evening Availability Tier (18–22h)"
 
+	* QA: count households whose tier is imputed below (reported in QA_assumptions.csv)
+	foreach stub in durd dure {
+		quietly count if inlist(SEC_C_Q162, 1, 4, 5, 6) & elc_`stub'_tier == .
+		global qa_imp_`stub' = r(N)
+	}
 	** Missing value imputation (cluster mode for grid; tech mode for others)
-	sort SEC_A_Q05
-	foreach tech_code in 1 {         // grid: cluster-level imputation
-		foreach stub in durd dure {
-			egen mode_`stub'_`tech_code' = mode(elc_`stub'_tier) ///
-				if SEC_C_Q162 == `tech_code', min by(SEC_A_Q05)
-			replace elc_`stub'_tier = mode_`stub'_`tech_code' ///
-				if SEC_C_Q162 == `tech_code' & elc_`stub'_tier == .
-		}
-	}
-	foreach tech_code in 4 5 6 {     // solar types: technology-level imputation
-		foreach stub in durd dure {
-			egen mode_`stub'_`tech_code' = mode(elc_`stub'_tier) ///
-				if SEC_C_Q162 == `tech_code', min
-			replace elc_`stub'_tier = mode_`stub'_`tech_code' ///
-				if SEC_C_Q162 == `tech_code' & elc_`stub'_tier == .
-		}
-	}
+	* No imputation of day/evening availability: a missing part is excluded and the other part decides.
+	* Households with both parts missing keep a missing availability tier (excluded from the aggregate minimum).
 
 	** Aggregate availability tier = min(day, evening)
-	egen elc_avbl_tier = rmin(elc_durd_tier elc_dure_tier) ///
-		if elc_durd_tier != . & elc_dure_tier != .
+	egen elc_avbl_tier = rmin(elc_durd_tier elc_dure_tier)   // rmin skips a missing part
 	lab val elc_avbl_tier tier
 	lab var elc_avbl_tier "Electricity: Availability Tier (min of day & evening)"
 
@@ -277,13 +266,9 @@
 	lab val elc_rel_tier tier
 	lab var elc_rel_tier "Electricity: Reliability Tier (grid/mini-grid only)"
 
-	** Impute missing via cluster mode
-	sort SEC_A_Q05
-	foreach code in 1 2 {
-		local lbl = cond(`code'==1, "grid", "minigrid")
-		egen rel_mode_`lbl' = mode(elc_rel_tier) if SEC_C_Q162==`code', min by(SEC_A_Q05)
-		replace elc_rel_tier = rel_mode_`lbl' if SEC_C_Q162==`code' & elc_rel_tier==.
-	}
+	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_rel_tier == .
+	global qa_imp_rel = r(N)
+	* No imputation: grid/mini-grid households without a usable answer keep a missing reliability tier (excluded from the minimum).
 
 
 	*===========================================================================
@@ -301,12 +286,9 @@
 	lab val elc_qual_tier tier
 	lab var elc_qual_tier "Electricity: Quality Tier (voltage damage)"
 
-	sort SEC_A_Q05
-	foreach code in 1 2 {
-		local lbl = cond(`code'==1, "grid", "minigrid")
-		capture egen qual_mode_`lbl' = mode(elc_qual_tier) if SEC_C_Q162==`code', min by(SEC_A_Q05)
-		replace elc_qual_tier = qual_mode_`lbl' if SEC_C_Q162==`code' & elc_qual_tier==.
-	}
+	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_qual_tier == .
+	global qa_imp_qual = r(N)
+	* No imputation: households without a usable answer keep a missing quality tier (excluded from the minimum).
 
 
 	*===========================================================================
@@ -357,7 +339,7 @@
 	if "$tariff_per_kwh" == "" {
 		local cl = lower(subinstr(subinstr("$country", "-", "_", .), " ", "_", .))
 		foreach f in "$tools/mtf_calibration_`cl'.xlsx" "$user/Tools/mtf_calibration_`cl'.xlsx" ///
-				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
+				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/MTF_${country}_Calibration.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
 			if "$tariff_per_kwh" == "" {
 				capture confirm file "`f'"
 				if !_rc {
@@ -379,6 +361,7 @@
 		di as error "No electricity tariff for $country_iso3: add a row to National_Tariff_Benchmark in the country calibration workbook (or define global tariff_per_kwh)."
 		exit 198
 	}
+	if "$tariff_source" == "" global tariff_source "00_country_globals.do (workbook via sync_config.py)"
 	di " Affordability tariff: $tariff_per_kwh local currency/kWh (source: $tariff_source)"
 	local tariff_avg = $tariff_per_kwh   // local currency per kWh
 

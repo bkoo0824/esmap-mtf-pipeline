@@ -22,6 +22,12 @@ Requires: pandas, matplotlib, seaborn, openpyxl
   pip install pandas matplotlib seaborn openpyxl
 """
 
+import sys as _sys
+for _stream in (_sys.stdout, _sys.stderr):  # Windows consoles default to cp1252; never crash on symbols
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import sys
 import os
 import re
@@ -77,6 +83,8 @@ JSON_PATH    = OUTPUT_DIR / "mtf_report_values.json"
 import argparse
 parser = argparse.ArgumentParser(description="ESMAP MTF Visualization Pipeline")
 parser.add_argument("--base-dir", default=None, help="Country working directory")
+parser.add_argument("--json", default=None, help="Explicit mtf_report_values JSON to use")
+parser.add_argument("--xlsx", default=None, help="Explicit indicator workbook (Summary / Full_Indicators) to use")
 _cli_args, _ = parser.parse_known_args()
 
 if _cli_args.base_dir:
@@ -100,6 +108,11 @@ if _cli_args.base_dir:
         XLS_PATH = OUTPUT_DIR / "MTF_Summary.xlsx"
     else:
         XLS_PATH = _xls_candidates[0]
+
+if _cli_args.json:
+    JSON_PATH = Path(_cli_args.json)
+if _cli_args.xlsx:
+    XLS_PATH = Path(_cli_args.xlsx)
 
 try:
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -430,6 +443,52 @@ def chart_solar_typology():
 
     plt.tight_layout()
     save_fig(fig, "02b_solar_device_breakdown.png")
+
+
+# ─── CHART 2C: OFF-GRID SOLAR SERVICE GROUPS (SHS vs LIGHTING-FOCUSED) ────────
+def chart_solar_service_groups():
+    """
+    Figure 2C: Off-grid solar households split by service level.
+    SHS (lighting + appliances) vs lighting-focused systems (SLS + solar lantern).
+    Left: tier distribution within each group. Right: appliance ownership within each group.
+    """
+    vals = load_json()
+    groups = [("SHS", "SHS\n(lights + appliances)", "#002244"),
+              ("LIGHT", "Lighting-focused\n(SLS + lantern)", "#E8A838")]
+    tiers = [f"Tier {k}" for k in range(6)]
+    tier_vals = {g: [float(vals.get(f"{{{{SOLAR_{g}_T{k}}}}}", float("nan"))) for k in range(6)] for g, _, _ in groups}
+    apps = [("LIGHTS", "Lights"), ("CHARGER", "Phone charger"), ("RADIO", "Radio"), ("TV", "TV"), ("FRIDGE", "Fridge")]
+    app_vals = {g: [float(vals.get(f"{{{{SOLAR_{g}_HAS_{a}}}}}", float("nan"))) for a, _ in apps] for g, _, _ in groups}
+    n_vals = {g: vals.get(f"{{{{SOLAR_{g}_N}}}}", float("nan")) for g, _, _ in groups}
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 5.0), dpi=150)
+    x = np.arange(len(tiers)); w = 0.38
+    for i, (g, label, color) in enumerate(groups):
+        ax1.bar(x + (i - 0.5) * w, tier_vals[g], w, label=f"{label.replace(chr(10), ' ')} (n={n_vals[g]:.0f})" if n_vals[g] == n_vals[g] else label,
+                color=color, edgecolor="#2C3E50", linewidth=0.6)
+        for xi, h in zip(x + (i - 0.5) * w, tier_vals[g]):
+            if h == h and h > 0:
+                ax1.annotate(f"{h:.0f}", (xi, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8)
+    ax1.set_xticks(x); ax1.set_xticklabels(tiers, fontsize=9)
+    ax1.set_ylabel("% of households in group", fontsize=10, fontweight="bold", color=WB_NAVY)
+    ax1.set_title("Electricity tier by solar service group", fontsize=11, fontweight="bold", color=WB_NAVY)
+    ax1.legend(fontsize=8.5, frameon=True)
+
+    x2 = np.arange(len(apps))
+    for i, (g, label, color) in enumerate(groups):
+        ax2.bar(x2 + (i - 0.5) * w, app_vals[g], w, color=color, edgecolor="#2C3E50", linewidth=0.6)
+        for xi, h in zip(x2 + (i - 0.5) * w, app_vals[g]):
+            if h == h:
+                ax2.annotate(f"{h:.0f}", (xi, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8)
+    ax2.set_xticks(x2); ax2.set_xticklabels([a for _, a in apps], fontsize=9)
+    ax2.set_ylabel("% of households owning", fontsize=10, fontweight="bold", color=WB_NAVY)
+    ax2.set_title("Appliance ownership by solar service group", fontsize=11, fontweight="bold", color=WB_NAVY)
+    for ax in (ax1, ax2):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", alpha=0.3, linestyle="--")
+    fig.suptitle("Off-Grid Solar: Home Systems vs Lighting-Focused Systems", fontsize=12.5, fontweight="bold", color=WB_NAVY)
+    plt.tight_layout()
+    save_fig(fig, "02c_solar_service_groups.png")
 
 
 # ─── CHART 4: EXPENDITURE QUINTILE ACCESS CURVE (DUAL Y-AXIS) ─────────────────
@@ -796,7 +855,7 @@ def chart_regional_access_gap():
 def chart_under_the_grid_funnel():
     vals = load_json()
     pop_tot = 100.0
-    under_grid = float(vals.get("UNDER_THE_GRID_NAT", vals.get("EA_GRID_PRESENT_NAT", float("nan"))))
+    under_grid = float(vals.get("UNDER_THE_GRID_NAT", float("nan")))
     grid_conn  = float(vals.get("GRID_ACC_NAT", float("nan")))
     uptake_rate = float(vals.get("GRID_UPTAKE_NAT", (grid_conn / under_grid * 100) if under_grid > 0 else 69.1))
     deficit_rate = 100.0 - uptake_rate
@@ -1362,6 +1421,7 @@ if __name__ == "__main__":
     _run(chart_elec_tiers)
     _run(chart_cooking_tiers)
     _run(chart_solar_typology)
+    _run(chart_solar_service_groups)
     _run(chart_elec_radar)
     _run(chart_quintile_access)
     _run(chart_gender_fueltime)

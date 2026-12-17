@@ -742,7 +742,10 @@ class MTFEngine:
                 lpg_cond = (mstove == 4).astype(float)
                 elec_cond = (mstove == 5).astype(float)
 
-            clean_cond = lpg_cond + elec_cond
+            if isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object:
+                clean_cond = lpg_cond + elec_cond
+            else:   # as Stata 07: clean = LPG, solar cooker, biogas, biofuel (electric reported separately)
+                clean_cond = mstove.isin([4, 6, 7, 8]).astype(float)
             for s_name, cond_s in [
                 ("STOVE_3STONE", s3_cond), ("STOVE_TRAD", trad_cond),
                 ("STOVE_ICS", ics_cond), ("STOVE_CLEAN", clean_cond), ("STOVE_ELEC", elec_cond)
@@ -753,6 +756,10 @@ class MTFEngine:
                 self.set_tok(f"{s_name}_NAT", svy_pct(cond_s, w))
                 self.set_tok(f"{s_name}_URB", svy_pct(cond_s, w, u))
                 self.set_tok(f"{s_name}_RUR", svy_pct(cond_s, w, r))
+            if not (isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object):
+                _all = mstove.isin([4, 5, 6, 7, 8]).astype(float)   # clean fuel incl. electric (Stata STOVE_CLEAN_ALL)
+                for _sfx, _m in [("N", None), ("U", u), ("R", r)]:
+                    self.set_tok(f"STOVE_CLEAN_ALL_{_sfx}", svy_pct(_all, w, _m) if _m is not None else svy_pct(_all, w))
         elif "clean_stove" in df.columns and "trad_stove" in df.columns:
             cl = df["clean_stove"].astype(float)
             tr = df["trad_stove"].astype(float)
@@ -788,7 +795,7 @@ class MTFEngine:
                 self.set_tok("GRID_MONTHLY_SPEND_MEDIAN", "—")
 
         # ─── POWER OUTAGES BREAKDOWN ───────────────────────────────────────────
-        outage_col = "dis_frq" if "dis_frq" in df.columns else ("SEC_C_Q29" if "SEC_C_Q29" in df.columns else None)
+        outage_col = "SEC_C_Q29" if "SEC_C_Q29" in df.columns else ("dis_frq" if "dis_frq" in df.columns else None)   # grid-household outage count, as Stata 06
         if outage_col:
             q_out = df[outage_col].replace({888: np.nan, 111: 0.0})
             g_conn = grid_hh & q_out.notna()
@@ -809,16 +816,6 @@ class MTFEngine:
             self.set_tok("CREDIT_ACCESS_NAT", svy_pct(c_ser, w))
             self.set_tok("CREDIT_ACCESS_MHH", svy_pct(c_ser, w, mhh))
             self.set_tok("CREDIT_ACCESS_FHH", svy_pct(c_ser, w, fhh))
-
-        if "hh_head_marital" in df.columns:
-            m_stat = df["hh_head_marital"]
-            # 1=Married, 2=Cohabiting, 3=Widowed, 4=Divorced, 5=Separated, 6=Single
-            marr_mask = m_stat.isin([1, 2]).astype(float)
-            wid_mask = (m_stat == 3).astype(float)
-            self.set_tok("HEAD_MARITAL_MARRIED_MHH", svy_pct(marr_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_MARRIED_FHH", svy_pct(marr_mask, w, fhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_MHH", svy_pct(wid_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_FHH", svy_pct(wid_mask, w, fhh))
 
         # Additional analytical indicators (Matching 07_export.do)
         if "women_fuel_min_day" in df.columns:
@@ -841,8 +838,18 @@ class MTFEngine:
         if "cooktime_male" in df.columns:
             self.set_tok("MEN_COOK_TIME", svy_mean_val(df["cooktime_male"], w, decimals=1))
 
+        # Grid-household attribute deficits (Stata 06: deficit_<attr> = elc_<attr>_tier < 4 for grid HHs)
+        if "elec_tech_type" in df.columns:
+            for _a in ["avbl", "rel", "qual", "affrd", "leg", "sft"]:   # capacity is assumed Tier 5 for grid HHs (not measured): no deficit_cap
+                _c = f"elc_{_a}_tier"
+                if f"deficit_{_a}" not in df.columns and _c in df.columns:
+                    df[f"deficit_{_a}"] = np.where(df["elec_tech_type"] == 1, (df[_c] < 4).astype(float), np.nan)
+
         if "stacking_dilution" in df.columns:
-            self.set_tok("PCT_STACKING_DILUTION", svy_pct(df["stacking_dilution"], w))
+            dil = df["stacking_dilution"].astype(float)
+            if "cs_exp_tier" in df.columns:   # as Stata 06: dilution only if exposure tier <= 2
+                dil = ((dil == 1) & (df["cs_exp_tier"] <= 2) & df["cs_exp_tier"].notna()).astype(float)
+            self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w))
         if "own_both_stoves" in df.columns:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["own_both_stoves"], w))
         elif "stove_stacking" in df.columns:
@@ -863,6 +870,32 @@ class MTFEngine:
 
         if "sl_tier1_stuck" in df.columns and "elec_tech_type" in df.columns:
             self.set_tok("PCT_SL_STUCK_T1", svy_pct(df["sl_tier1_stuck"], w, df["elec_tech_type"] == 6))
+
+        # Off-grid solar service groups: SHS (lights + appliances) vs lighting-focused (SLS + SL)
+        if "elec_tech_type" in df.columns and "elc_aggr_tier" in df.columns:
+            tech = df["elec_tech_type"]
+            adopter = tech.isin([4, 5, 6])
+            for tag, m in (("NAT", adopter), ("URB", adopter & u), ("RUR", adopter & r)):
+                if m.sum() == 0:
+                    continue
+                self.set_tok(f"SOLAR_PRIMARY_LANTERN_{tag}", svy_pct((tech == 6).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SLS_{tag}", svy_pct((tech == 5).astype(float), w, m))
+                self.set_tok(f"SOLAR_PRIMARY_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_SHS_{tag}", svy_pct((tech == 4).astype(float), w, m))
+                self.set_tok(f"SOLAR_GRP_LIGHT_{tag}", svy_pct(tech.isin([5, 6]).astype(float), w, m))
+            tier = df["elc_aggr_tier"]
+            for grp, gm in (("SHS", tech == 4), ("LIGHT", tech.isin([5, 6]))):
+                self.set_tok(f"SOLAR_{grp}_N", int(gm.sum()))
+                if gm.sum() == 0:
+                    continue
+                for k in range(6):
+                    self.set_tok(f"SOLAR_{grp}_T{k}", svy_pct((tier == k).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_T2PLUS", svy_pct((tier >= 2).astype(float), w, gm & tier.notna()))
+                self.set_tok(f"SOLAR_{grp}_TIER_MEAN", svy_mean_val(tier, w, gm & tier.notna(), decimals=1))
+                for tag, col in (("LIGHTS", "has_lights"), ("CHARGER", "has_charger"), ("RADIO", "has_radio"),
+                                 ("TV", "has_tv"), ("FRIDGE", "has_fridge")):
+                    if col in df.columns:
+                        self.set_tok(f"SOLAR_{grp}_HAS_{tag}", svy_pct(df[col], w, gm))
 
         if "has_any_lights" in df.columns:
             self.set_tok("HAS_ANY_LIGHTS_NAT", svy_pct(df["has_any_lights"], w))
@@ -1040,6 +1073,14 @@ class MTFEngine:
         out_p.parent.mkdir(parents=True, exist_ok=True)
         with open(out_p, "w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=2, ensure_ascii=False)
+        notes = []
+        _df = getattr(self, "df", None)
+        if _df is not None and "cs_sfty_tier" in _df.columns and _df["cs_sfty_tier"].isna().all():
+            notes.append(("cs_sfty_tier", "Cooking safety question (SEC_G_Q23) not answered/absent: attribute left missing, excluded from the MECS minimum"))
+        if _df is not None and "elc_cap_tier" in _df.columns:
+            notes.append(("elc_cap_tier(grid, mini-grid)", "Capacity is Tier 5 for grid and mini-grid by design (technically no capacity limit; no survey question): PCT_CAP_LIMITED not reported"))
+        if notes:
+            pd.DataFrame(notes, columns=["item", "note"]).to_csv(out_p.parent / "QA_assumptions.csv", index=False, encoding="utf-8")
         print(f"✓ Saved {len(self.results)} Python-computed MTF indicators to JSON: {out_p}")
 
     def print_dashboard(self):

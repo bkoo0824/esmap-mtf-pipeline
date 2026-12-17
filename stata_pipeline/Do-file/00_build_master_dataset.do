@@ -148,23 +148,21 @@
 	gen pop_wt = hh_wt * hhsize
 	lab var pop_wt "Final Population Weight (hh_wt × hhsize)"
 
-	** Sampling Unit / EA cluster uniqueness (Standard: SEC_A_Q06 EA code)
-	capture confirm variable SEC_A_Q06
-	if !_rc {
-		capture drop psu_id
-		egen psu_id = group(SEC_A_Q06)
+	** Sampling Unit / EA cluster: variable named in country_config.yaml (global psu_var). No guessing.
+	if "$psu_var" == "" {
+		di as error "global psu_var is empty: set psu_var in config/country_config.yaml and re-run python mtf.py globals."
+		exit 198
 	}
-	else {
-		capture confirm variable SEC_A_Q07
-		if !_rc {
-			capture drop psu_id
-			egen psu_id = group(SEC_A_Q07)
-		}
-		else {
-			capture drop psu_id
-			egen psu_id = group(SEC_A_Q05)
-		}
+	capture confirm variable $psu_var
+	if _rc {
+		di as error "psu_var '$psu_var' not found in the merged data."
+		exit 111
 	}
+	capture drop psu_id
+	egen psu_id = group($psu_var)
+	char _dta[psu_var] "$psu_var"
+	quietly summarize psu_id
+	di " PSUs defined from $psu_var: " r(max) " clusters"
 	lab var psu_id "Sampling Primary Sampling Unit / Enumeration Area ID (unique clusters)"
 
 	** Locality (Urban / Rural):
@@ -696,10 +694,26 @@
 	drop if SEC_G_Q03 == "Does not cook" | SEC_G_Q03 == "microwave oven"
 	capture confirm variable SEC_G_Q05_oth
 	if !_rc {
-		replace SEC_G_Q05 = 1  if SEC_G_Q05_oth == "Fire wood" | SEC_G_Q05_oth == "Wood" | SEC_G_Q05_oth == "open fire on the ground"
-		replace SEC_G_Q05 = 19 if SEC_G_Q05_oth == "four plate stove"
-		replace SEC_G_Q05 = 23 if SEC_G_Q05_oth == "Gas-Eletric stove"
-		replace SEC_G_Q05 = 22 if SEC_G_Q05_oth == "Traditional stove"
+		* other-specify -> code, from the calibration workbook (via sync_config.py CSV); nothing is hard-coded here
+		capture confirm file "$recode_csv"
+		if _rc {
+			display as error "Recode file not found (global recode_csv): run mtf.py globals."
+			exit 601
+		}
+		tempfile _rc_map
+		preserve
+			import delimited using "$recode_csv", clear varnames(1) stringcols(1 2) encoding("utf-8")
+			keep if variable == "SEC_G_Q05_oth"
+			gen str244 _rtxt = text
+			rename code _rcode
+			keep _rtxt _rcode
+			duplicates drop _rtxt, force
+			save `_rc_map'
+		restore
+		gen str244 _rtxt = strtrim(ustrlower(SEC_G_Q05_oth))
+		merge m:1 _rtxt using `_rc_map', keep(1 3) nogen
+		replace SEC_G_Q05 = _rcode if _rcode < . & _rtxt != ""
+		drop _rtxt _rcode
 	}
 	lab define SEC_G_Q05 1 "3-Stones/Open fire stove" 2 "Open Fire with a Stand" 3 "Elephant cook stove" ///
 		4 "Portable Rocket Wood Stove" 5 "Mbaula stove" 6 "Indoor wood stove" 7 "Tso-Tso Stove" ///
@@ -762,19 +776,15 @@
 		
 		* Stove ISO emission tier by stove type (SEC_G_Q05)
 		gen emit_tier = .
-		if "$country_iso3" == "GNB" | "$country" == "Guinea-Bissau" {
-			replace emit_tier = 0 if inlist(SEC_G_Q05, 1, 2)
-			replace emit_tier = 3 if inlist(SEC_G_Q05, 3)
-			replace emit_tier = 1 if inlist(SEC_G_Q05, 4)
-			replace emit_tier = 4 if inlist(SEC_G_Q05, 5, 6)
-			replace emit_tier = 5 if inlist(SEC_G_Q05, 7, 8)
-		}
-		else {
-			replace emit_tier = 0 if inlist(SEC_G_Q05, 1, 2, 3, 5, 22)
-			replace emit_tier = 3 if inlist(SEC_G_Q05, 4, 6, 7, 8, 9, 20, 21)
-			replace emit_tier = 4 if inlist(SEC_G_Q05, 10, 11, 12, 13, 14, 23)
-			replace emit_tier = 5 if inlist(SEC_G_Q05, 15, 16, 17, 18, 19)
-		}
+	if "$stove_emit_map" == "" {
+		display as error "Global stove_emit_map is empty: run mtf.py globals (Cookstove_Typology sheet needed)."
+		exit 198
+	}
+	foreach _p of global stove_emit_map {
+		tokenize "`_p'", parse(":")
+		quietly replace emit_tier = `3' if SEC_G_Q05 == `1'
+	}
+		* stoves without a typology tier stay missing -> 0 exposure below only for time weighting
 		replace emit_tier = 0 if emit_tier == .
 		
 		* Weekly cooking time per stove
@@ -898,32 +908,41 @@
 	duplicates drop
 	save "$wip_hh/fuel_time.dta", replace
 
-	** Cooking time by gender (time_use.dta)
-	use "$raw_hh/`fn_time_use'", clear
-	capture confirm variable interview__id
-	if _rc {
-		capture confirm variable interview__key
-		if !_rc clonevar interview__id = interview__key
+	** Cooking time by gender (time_use.dta). The module is optional: if the country survey has no
+	** time-use roster, cooktime_female / cooktime_male are simply not created (logged, not faked).
+	global have_time_use 0
+	capture confirm file "$raw_hh/`fn_time_use'"
+	if !_rc global have_time_use 1
+	if $have_time_use == 0 {
+		di as error " NOTE: time-use roster not found (`fn_time_use'): cooking-time-by-gender variables are NOT created."
 	}
-	drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
-	keep if inlist(time_use__id, 1, 2)   // women and girls
-	bys interview__id: egen cooktime_female = total(SEC_L_Q02)
-	keep interview__id cooktime_female
-	duplicates drop
-	save "$wip_hh/cooktime_female.dta", replace
+	if $have_time_use == 1 {
+		use "$raw_hh/`fn_time_use'", clear
+		capture confirm variable interview__id
+		if _rc {
+			capture confirm variable interview__key
+			if !_rc clonevar interview__id = interview__key
+		}
+		drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
+		keep if inlist(time_use__id, 1, 2)   // women and girls
+		bys interview__id: egen cooktime_female = total(SEC_L_Q02)
+		keep interview__id cooktime_female
+		duplicates drop
+		save "$wip_hh/cooktime_female.dta", replace
 
-	use "$raw_hh/`fn_time_use'", clear
-	capture confirm variable interview__id
-	if _rc {
-		capture confirm variable interview__key
-		if !_rc clonevar interview__id = interview__key
+		use "$raw_hh/`fn_time_use'", clear
+		capture confirm variable interview__id
+		if _rc {
+			capture confirm variable interview__key
+			if !_rc clonevar interview__id = interview__key
+		}
+		drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
+		keep if inlist(time_use__id, 3, 4)   // men and boys
+		bys interview__id: egen cooktime_male = total(SEC_L_Q02)
+		keep interview__id cooktime_male
+		duplicates drop
+		save "$wip_hh/cooktime_male.dta", replace
 	}
-	drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
-	keep if inlist(time_use__id, 3, 4)   // men and boys
-	bys interview__id: egen cooktime_male = total(SEC_L_Q02)
-	keep interview__id cooktime_male
-	duplicates drop
-	save "$wip_hh/cooktime_male.dta", replace
 
 	** Appliances aggregation from appliance.dta / appliances.dta
 	preserve
@@ -988,8 +1007,10 @@
 	** Merge time use and appliances into master
 	use "$wip_hh/$master_dta", clear
 	merge 1:1 interview__id using "$wip_hh/fuel_time.dta", nogen
-	merge 1:1 interview__id using "$wip_hh/cooktime_female.dta", nogen
-	merge 1:1 interview__id using "$wip_hh/cooktime_male.dta", nogen
+	if $have_time_use == 1 {
+		merge 1:1 interview__id using "$wip_hh/cooktime_female.dta", nogen
+		merge 1:1 interview__id using "$wip_hh/cooktime_male.dta", nogen
+	}
 	merge 1:1 interview__id using "$wip_hh/appliances_agg.dta", nogen
 	recode is_verylow is_low is_med is_high is_veryhigh ///
 		has_lights has_charger has_radio has_tv has_fridge has_iron ///

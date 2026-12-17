@@ -50,15 +50,14 @@
 
 	capture drop mainstove
 	gen mainstove = .
-	replace mainstove = 1 if inlist(SEC_G_Q05, 1, 2)              // 3-stone / open fire
-	replace mainstove = 2 if inlist(SEC_G_Q05, 3, 5, 22)          // traditional/locally built
-	replace mainstove = 3 if inlist(SEC_G_Q05, 4, 6, 7, 8, 9, 20, 21)  // manufactured biomass ICS
-	replace mainstove = 4 if inlist(SEC_G_Q05, 10, 11, 12, 13, 14, 23) // LPG/cooking gas
-	replace mainstove = 5 if inlist(SEC_G_Q05, 19)                // electric stove
-	replace mainstove = 6 if inlist(SEC_G_Q05, 17, 18)            // solar cooker
-	replace mainstove = 7 if inlist(SEC_G_Q05, 15)                // biogas
-	replace mainstove = 8 if inlist(SEC_G_Q05, 16)                // biofuel
-	replace mainstove = 555 if inlist(SEC_G_Q05, 555)             // other
+	if "$stove_group_map" == "" {
+		display as error "Global stove_group_map is empty: run mtf.py globals (Cookstove_Typology sheet needed)."
+		exit 198
+	}
+	foreach _p of global stove_group_map {
+		tokenize "`_p'", parse(":")
+		quietly replace mainstove = `3' if SEC_G_Q05 == `1'
+	}
 
 	* Correct misclassified gas stoves (fuel=gas and no other fuels used)
 	tempvar q16_fuel_count
@@ -168,10 +167,14 @@
 
 	capture drop cs_efcy_tier
 	gen cs_efcy_tier = .
-	replace cs_efcy_tier = 0 if inlist(mainstove, 1, 2)
-	replace cs_efcy_tier = 3 if mainstove == 3
-	replace cs_efcy_tier = 4 if mainstove == 4
-	replace cs_efcy_tier = 5 if inlist(mainstove, 5, 6, 7, 8)
+	if "$stove_efcy_map" == "" {
+		display as error "Global stove_efcy_map is empty: run mtf.py globals (Cookstove_Typology sheet needed)."
+		exit 198
+	}
+	foreach _p of global stove_efcy_map {
+		tokenize "`_p'", parse(":")
+		quietly replace cs_efcy_tier = `3' if SEC_G_Q05 == `1'
+	}
 	lab val cs_efcy_tier tier
 	lab var cs_efcy_tier "Cooking: Efficiency Tier (ISO thermal efficiency)"
 
@@ -204,8 +207,16 @@
 	replace cs_sfty_tier = 0 if SEC_G_Q23 == 1
 	replace cs_sfty_tier = 2 if inlist(SEC_G_Q23, 2, 5, 7)
 	replace cs_sfty_tier = 3 if inlist(SEC_G_Q23, 3, 4, 6)
-	replace cs_sfty_tier = 5 if cs_sfty_tier == . & SEC_G_Q23 == 111
-	replace cs_sfty_tier = 5 if cs_sfty_tier == .
+	quietly count if SEC_G_Q23 < .
+	if r(N) > 0 {
+		replace cs_sfty_tier = 5 if cs_sfty_tier == . & SEC_G_Q23 == 111
+		replace cs_sfty_tier = 5 if cs_sfty_tier == .
+	}
+	else {
+		* Question not in this survey: do not invent a tier (rmin ignores missing); logged in QA_assumptions.csv
+		di as error " [WARNING] SEC_G_Q23 (cooking safety) has no responses: cs_sfty_tier left missing (n/a)."
+		global qa_cs_sfty 1
+	}
 	lab val cs_sfty_tier tier
 	lab var cs_sfty_tier "Cooking: Safety Tier (injury severity past 12 months)"
 
