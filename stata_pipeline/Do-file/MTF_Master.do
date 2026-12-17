@@ -221,7 +221,9 @@ if _rc {
 capture erase "$output/QA_chart_status.csv"
 if "$mtf_repo" != "" {
     di _newline "--> Building charts and report via mtf.py (checks inputs first)..."
-    shell python "$mtf_repo/mtf.py" --country-dir "$user" report --source stata
+    * Python output is not shown in the Stata log, so it is written to a file and echoed back.
+    shell python "$mtf_repo/mtf.py" --country-dir "$user" report --source stata > "$output/log/report_step.log" 2>&1
+    shell type "$output/log/report_step.log"
     capture confirm file "$output/QA_chart_status.csv"
     if _rc {
         di as error "Report step did not complete (no QA_chart_status.csv). See messages above."

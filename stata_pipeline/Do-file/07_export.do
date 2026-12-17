@@ -798,6 +798,33 @@
 	putexcel C`row' = (e(b)[1,1])
 	local row = `row' + 1
 
+	* National totals for head characteristics and survey design (report tokens)
+	svy: mean hh_head_age
+	scalar json_HEAD_AGE_NAT = e(b)[1,1]
+	capture svy: mean head_educ_none head_educ_prim head_educ_sec head_educ_high credit_access
+	if !_rc {
+		matrix HB = e(b)
+		scalar json_HEAD_EDUC_NONE_NAT = HB[1,1] * 100
+		scalar json_HEAD_EDUC_PRIM_NAT = HB[1,2] * 100
+		scalar json_HEAD_EDUC_SEC_NAT  = HB[1,3] * 100
+		scalar json_HEAD_EDUC_HIGH_NAT = HB[1,4] * 100
+		scalar json_CREDIT_ACCESS_NAT  = HB[1,5] * 100
+	}
+	tempvar sx_mhh sx_fhh
+	gen byte `sx_mhh' = (hh_head_gender == 1) if hh_head_gender < .
+	gen byte `sx_fhh' = (hh_head_gender == 2) if hh_head_gender < .
+	capture svy: mean `sx_mhh' `sx_fhh'
+	if !_rc {
+		scalar json_MHH_SHARE = e(b)[1,1] * 100
+		scalar json_FHH_SHARE = e(b)[1,2] * 100
+	}
+	quietly count
+	scalar json_SAMPLE_SIZE = r(N)
+	quietly levelsof strata_id, local(sx_str)
+	scalar json_STRATA_COUNT = wordcount("`sx_str'")
+	quietly levelsof SEC_A_Q01, local(sx_reg)
+	scalar json_ADMIN1_COUNT = wordcount("`sx_reg'")
+
 	* Demographics & credit dummies
 	local g_vars ///
 		head_educ_none head_educ_prim head_educ_sec head_educ_high ///
@@ -1075,6 +1102,8 @@
 		HAS_LIGHTS_NAT HAS_CHARGER_NAT HAS_RADIO_NAT HAS_TV_NAT HAS_FRIDGE_NAT ///
 		HAS_IRON_NAT HAS_FAN_NAT HAS_MICRO_NAT HAS_WASH_NAT HAS_AC_NAT HAS_GEYSER_NAT ///
 		HEAD_AGE_MHH HEAD_AGE_FHH ///
+		HEAD_AGE_NAT HEAD_EDUC_NONE_NAT HEAD_EDUC_PRIM_NAT HEAD_EDUC_SEC_NAT HEAD_EDUC_HIGH_NAT CREDIT_ACCESS_NAT ///
+		MHH_SHARE FHH_SHARE SAMPLE_SIZE STRATA_COUNT ADMIN1_COUNT ///
 		HEAD_EDUC_NONE_MHH HEAD_EDUC_NONE_FHH HEAD_EDUC_PRIM_MHH HEAD_EDUC_PRIM_FHH ///
 		HEAD_EDUC_SEC_MHH HEAD_EDUC_SEC_FHH HEAD_EDUC_HIGH_MHH HEAD_EDUC_HIGH_FHH ///
 		HEAD_MARITAL_SINGLE_MHH HEAD_MARITAL_SINGLE_FHH HEAD_MARITAL_MARRIED_MHH HEAD_MARITAL_MARRIED_FHH ///
