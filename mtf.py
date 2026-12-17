@@ -211,7 +211,8 @@ def workbook_info(path: Path, iso3: str) -> dict:
                 info["recode_rows"] += 1
                 appr = r[ia] if ia is not None and ia < len(r) else None
                 sugg = r[isg] if isg is not None and isg < len(r) else None
-                if appr is None and sugg is None:
+                # the suggested code (column J) is what the pipeline applies; an override column is optional
+                if sugg is None:
                     info["unresolved"] += 1
     return info
 
@@ -298,7 +299,7 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
             else:
                 A("OK", "stove typology", f"{info['stove_rows']} stove codes")
             if info["unresolved"]:
-                A("WARN", "other-specify recodes", f"{info['unresolved']} of {info['recode_rows']} rows have no approved or suggested code")
+                A("WARN", "other-specify recodes", f"{info['unresolved']} of {info['recode_rows']} rows have no suggested code (column suggested_target_code); they stay as 'other'")
             ctx._wb_info = info
         except Exception as exc:
             A("ERROR", "workbook", f"cannot read {wb.name}: {exc}")

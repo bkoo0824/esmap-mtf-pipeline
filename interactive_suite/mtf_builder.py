@@ -373,7 +373,14 @@ class MTFMasterBuilder:
                 # A. Ingest Other_Specify_Recodes
                 if applies and "Other_Specify_Recodes" in xl.sheet_names:
                     df_cal = xl.parse("Other_Specify_Recodes")
-                    code_col = "coordinator_approved_code" if "coordinator_approved_code" in df_cal.columns and df_cal["coordinator_approved_code"].notna().any() else "suggested_target_code"
+                    # Per row: a coordinator override wins, otherwise the suggested code (column J) applies.
+                    # (Previously, one override anywhere in the sheet silently disabled every suggested code.)
+                    code_col = "suggested_target_code"
+                    if "coordinator_approved_code" in df_cal.columns and "suggested_target_code" in df_cal.columns:
+                        df_cal = df_cal.copy()
+                        df_cal["_code"] = df_cal["coordinator_approved_code"].where(
+                            df_cal["coordinator_approved_code"].notna(), df_cal["suggested_target_code"])
+                        code_col = "_code"
                     if "variable_name" in df_cal.columns and "raw_text_response" in df_cal.columns and code_col in df_cal.columns:
                         valid_rows = df_cal[df_cal[code_col].notna()]
                         for _, row in valid_rows.iterrows():
