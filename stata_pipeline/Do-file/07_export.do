@@ -693,8 +693,8 @@
 		local rcode = upper(ustrregexra(ustrregexra(ustrnormalize("`rname'", "nfd"), "\p{M}", ""), "[^A-Za-z0-9]+", "_"))
 		local rcode = ustrregexra("`rcode'", "^_+|_+$", "")
 		if "`rcode'" == "" local rcode "R`r'"
-		* Stata scalar names are limited to 32 characters (json_REG_<code>_SOLAR): cap the code at 17
-		if length("`rcode'") > 17 local rcode = ustrregexra(substr("`rcode'", 1, 17), "_+$", "")
+		* Stata scalar names are limited to 32 characters (json_REG_<code>_SOLAR_LL): cap the code at 14
+		if length("`rcode'") > 14 local rcode = ustrregexra(substr("`rcode'", 1, 14), "_+$", "")
 		if strpos(" ${reg_code_seen} ", " `rcode' ") > 0 local rcode "`rcode'_`r'"
 		global reg_code_seen "${reg_code_seen} `rcode'"
 		local rdisp "`rname'"

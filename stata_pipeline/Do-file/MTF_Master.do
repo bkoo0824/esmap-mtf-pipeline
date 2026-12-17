@@ -77,7 +77,7 @@ if _rc {
     exit 601
 }
 do "$user/Do-file/00_country_globals.do"
-foreach g in country country_iso3 master_dta tariff_per_kwh {
+foreach g in country country_iso3 master_dta tariff_per_kwh psu_var {
     if "${`g'}" == "" {
         di as error "Global `g' is empty after 00_country_globals.do. Re-run: python mtf.py globals"
         exit 601
