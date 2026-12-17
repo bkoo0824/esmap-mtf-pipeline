@@ -1078,7 +1078,7 @@ class MTFEngine:
         if _df is not None and "cs_sfty_tier" in _df.columns and _df["cs_sfty_tier"].isna().all():
             notes.append(("cs_sfty_tier", "Cooking safety question (SEC_G_Q23) not answered/absent: attribute left missing, excluded from the MECS minimum"))
         if _df is not None and "elc_cap_tier" in _df.columns:
-            notes.append(("elc_cap_tier(grid, mini-grid)", "Capacity is assumed Tier 5 for grid and mini-grid households (not measured): PCT_CAP_LIMITED not reported"))
+            notes.append(("elc_cap_tier(grid, mini-grid)", "Capacity is Tier 5 for grid and mini-grid by design (technically no capacity limit; no survey question): PCT_CAP_LIMITED not reported"))
         if notes:
             pd.DataFrame(notes, columns=["item", "note"]).to_csv(out_p.parent / "QA_assumptions.csv", index=False, encoding="utf-8")
         print(f"✓ Saved {len(self.results)} Python-computed MTF indicators to JSON: {out_p}")

@@ -268,13 +268,7 @@
 
 	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_rel_tier == .
 	global qa_imp_rel = r(N)
-	** Impute missing via cluster mode
-	sort SEC_A_Q05
-	foreach code in 1 2 {
-		local lbl = cond(`code'==1, "grid", "minigrid")
-		egen rel_mode_`lbl' = mode(elc_rel_tier) if SEC_C_Q162==`code', min by(SEC_A_Q05)
-		replace elc_rel_tier = rel_mode_`lbl' if SEC_C_Q162==`code' & elc_rel_tier==.
-	}
+	* No imputation: grid/mini-grid households without a usable answer keep a missing reliability tier (excluded from the minimum).
 
 
 	*===========================================================================
@@ -294,12 +288,7 @@
 
 	quietly count if inlist(SEC_C_Q162, 1, 2) & elc_qual_tier == .
 	global qa_imp_qual = r(N)
-	sort SEC_A_Q05
-	foreach code in 1 2 {
-		local lbl = cond(`code'==1, "grid", "minigrid")
-		capture egen qual_mode_`lbl' = mode(elc_qual_tier) if SEC_C_Q162==`code', min by(SEC_A_Q05)
-		replace elc_qual_tier = qual_mode_`lbl' if SEC_C_Q162==`code' & elc_qual_tier==.
-	}
+	* No imputation: households without a usable answer keep a missing quality tier (excluded from the minimum).
 
 
 	*===========================================================================

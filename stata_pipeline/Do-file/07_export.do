@@ -1173,12 +1173,12 @@
 	capture file close qf
 	file open qf using "$out_sl/QA_assumptions.csv", write text replace
 	file write qf "item,note" _newline
-	file write qf `"elc_cap_tier (grid; mini-grid),"Capacity assumed Tier 5 for grid and mini-grid households (not measured): PCT_CAP_LIMITED not reported""' _newline
+	file write qf `"elc_cap_tier (grid; mini-grid),"Capacity is Tier 5 for grid and mini-grid by design (technically no capacity limit; no survey question): PCT_CAP_LIMITED not reported""' _newline
 	foreach st in durd dure {
 		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (missing, not imputed),"${qa_imp_`st'} eligible households gave no usable answer; this part is left missing and availability uses the other part (daytime/evening)""' _newline
 	}
 	foreach st in rel qual {
-		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (imputed),"${qa_imp_`st'} households had no usable answer; filled with the modal tier of the same technology within SEC_A_Q05 (urban/rural stratum, not the EA cluster)""' _newline
+		if "${qa_imp_`st'}" != "" & "${qa_imp_`st'}" != "0" file write qf `"elc_`st'_tier (missing, not imputed),"${qa_imp_`st'} grid/mini-grid households gave no usable answer; the attribute is left missing and excluded from the aggregate minimum""' _newline
 	}
 	if "$qa_cs_sfty" == "1" file write qf `"cs_sfty_tier,"Cooking safety question (SEC_G_Q23) absent: attribute left missing and excluded from the MECS minimum""' _newline
 	file close qf

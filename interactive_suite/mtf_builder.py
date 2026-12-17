@@ -1657,14 +1657,7 @@ class MTFMasterBuilder:
         elc_rel.loc[((dis_frq > 3) & (dis_frq <= 14)) | ((dis_frq <= 3) & c_dur_ge2)] = 4.0
         elc_rel.loc[(dis_frq <= 3) & (dis_dur < 2)] = 5.0
 
-        # Cluster mode imputation by SEC_A_Q05
-        if "SEC_A_Q05" in df.columns:
-            for code in [1, 2]:
-                m = (q162 == code)
-                for ea, grp in df[m].groupby("SEC_A_Q05"):
-                    ea_m = elc_rel.loc[grp.index].dropna().mode()
-                    if not ea_m.empty:
-                        elc_rel.loc[grp.index] = elc_rel.loc[grp.index].fillna(ea_m.min())
+        # No imputation: missing stays missing (excluded from the aggregate minimum).
         df["elc_rel_tier"] = elc_rel
         df["dis_frq"] = dis_frq
         df["dis_dur"] = dis_dur
@@ -1681,11 +1674,6 @@ class MTFMasterBuilder:
         elc_qual = pd.Series(np.nan, index=df.index)
         elc_qual.loc[appl_dam == 1] = 3.0
         elc_qual.loc[appl_dam == 0] = 5.0
-        for code in [1, 2]:
-            m = (q162 == code)
-            ov_qual = elc_qual.loc[m].mode()
-            if not ov_qual.empty:
-                elc_qual.loc[m & elc_qual.isna()] = ov_qual.iloc[0]
         df["elc_qual_tier"] = elc_qual
 
         # Formality Tier (grid/mini-grid only)
