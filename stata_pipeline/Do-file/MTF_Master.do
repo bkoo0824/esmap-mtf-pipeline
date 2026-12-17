@@ -30,6 +30,15 @@ if "$mtf_country_dir" != "" {
 else {
     global user "`c(pwd)'"
 }
+* If Stata was started inside <Country>/Do-file (e.g. via doedit), step up to the country folder.
+capture confirm file "$user/config/country_config.yaml"
+if _rc {
+    capture confirm file "$user/../config/country_config.yaml"
+    if !_rc {
+        quietly cd "$user/.."
+        global user "`c(pwd)'"
+    }
+}
 local data_ok = 0
 capture confirm file "$user/config/country_config.yaml"
 if !_rc local data_ok = 1
