@@ -140,6 +140,16 @@ if _rc {
 }
 else {
     di "--> [Stage 0b] Country harmonization..."
+    * Harmonization works on the dataset in memory and saves it back: load the master first.
+    use "$wip_hh/$master_dta", clear
+    foreach v in SEC_A1_Q7 SEC_A1_Q8 {
+        capture confirm variable `v'
+        if _rc {
+            di as error "Master dataset lacks `v' (needed for education harmonization)."
+            di as error "It was probably built by an older script. Delete $wip_hh/$master_dta and re-run to rebuild."
+            exit 111
+        }
+    }
     do "$scripts/00_country_harmonization.do"
 }
 
