@@ -1312,6 +1312,10 @@ class MTFMasterBuilder:
             cs_emit.loc[mainstove.isin([3]) & cs_emit.isna()] = 3.0
             cs_emit.loc[mainstove.isin([4, 8]) & cs_emit.isna()] = 4.0
             cs_emit.loc[mainstove.isin([5, 6, 7]) & cs_emit.isna()] = 5.0
+        # As Stata 04: time-weighted emission tier across all stoves first, main-stove mapping as fallback, then 0
+        if "weighted_emit_tier" in df.columns:
+            cs_emit = df["weighted_emit_tier"].where(df["weighted_emit_tier"].notna(), cs_emit)
+        cs_emit = cs_emit.fillna(0.0)
         df["cs_emit_tier"] = cs_emit
 
         # 3. Ventilation & Exposure Tier (cs_exp_tier)
@@ -1349,7 +1353,7 @@ class MTFMasterBuilder:
         cs_exp.loc[(cs_emit == 1) & (vent_tier == 2)] = 0.0
         cs_exp.loc[(cs_emit == 0) & (vent_tier == 5)] = 1.0
         cs_exp.loc[(cs_emit == 0) & vent_tier.isin([2, 3])] = 0.0
-        cs_exp.loc[cs_exp.isna() & vent_tier.isna() & mainstove.notna()] = cs_emit.loc[cs_exp.isna() & vent_tier.isna() & mainstove.notna()]
+        cs_exp.loc[cs_exp.isna() & vent_tier.isna()] = cs_emit.loc[cs_exp.isna() & vent_tier.isna()]   # as Stata 04 (incl. households without a stove: emission tier 0)
 
         trad_mode = cs_exp.loc[mainstove == 2].mode()
         if not trad_mode.empty:

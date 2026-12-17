@@ -742,7 +742,10 @@ class MTFEngine:
                 lpg_cond = (mstove == 4).astype(float)
                 elec_cond = (mstove == 5).astype(float)
 
-            clean_cond = lpg_cond + elec_cond
+            if isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object:
+                clean_cond = lpg_cond + elec_cond
+            else:   # as Stata 07: clean = LPG, solar cooker, biogas, biofuel (electric reported separately)
+                clean_cond = mstove.isin([4, 6, 7, 8]).astype(float)
             for s_name, cond_s in [
                 ("STOVE_3STONE", s3_cond), ("STOVE_TRAD", trad_cond),
                 ("STOVE_ICS", ics_cond), ("STOVE_CLEAN", clean_cond), ("STOVE_ELEC", elec_cond)
@@ -753,6 +756,10 @@ class MTFEngine:
                 self.set_tok(f"{s_name}_NAT", svy_pct(cond_s, w))
                 self.set_tok(f"{s_name}_URB", svy_pct(cond_s, w, u))
                 self.set_tok(f"{s_name}_RUR", svy_pct(cond_s, w, r))
+            if not (isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object):
+                _all = mstove.isin([4, 5, 6, 7, 8]).astype(float)   # clean fuel incl. electric (Stata STOVE_CLEAN_ALL)
+                for _sfx, _m in [("N", None), ("U", u), ("R", r)]:
+                    self.set_tok(f"STOVE_CLEAN_ALL_{_sfx}", svy_pct(_all, w, _m) if _m is not None else svy_pct(_all, w))
         elif "clean_stove" in df.columns and "trad_stove" in df.columns:
             cl = df["clean_stove"].astype(float)
             tr = df["trad_stove"].astype(float)
@@ -788,7 +795,7 @@ class MTFEngine:
                 self.set_tok("GRID_MONTHLY_SPEND_MEDIAN", "—")
 
         # ─── POWER OUTAGES BREAKDOWN ───────────────────────────────────────────
-        outage_col = "dis_frq" if "dis_frq" in df.columns else ("SEC_C_Q29" if "SEC_C_Q29" in df.columns else None)
+        outage_col = "SEC_C_Q29" if "SEC_C_Q29" in df.columns else ("dis_frq" if "dis_frq" in df.columns else None)   # grid-household outage count, as Stata 06
         if outage_col:
             q_out = df[outage_col].replace({888: np.nan, 111: 0.0})
             g_conn = grid_hh & q_out.notna()
