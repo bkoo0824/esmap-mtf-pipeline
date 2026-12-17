@@ -62,6 +62,15 @@ class MTFMasterBuilder:
                         return c
         return Path("..") if ((Path("..") / "hhroster.dta").exists() or (Path("..") / "section_a1_hh_roster.dta").exists() or (Path("..") / "sec_a1_hh_roster.dta").exists()) else Path("Data")
 
+    # canonical country name + ISO3, keyed by lower-case letters only
+    COUNTRY_TABLE = {
+        "liberia": ("Liberia", "LBR"), "nigeria": ("Nigeria", "NGA"), "mozambique": ("Mozambique", "MOZ"),
+        "mali": ("Mali", "MLI"), "guineabissau": ("Guinea-Bissau", "GNB"), "gambia": ("Gambia", "GMB"),
+        "thegambia": ("Gambia", "GMB"), "namibia": ("Namibia", "NAM"), "rwanda": ("Rwanda", "RWA"),
+        "ethiopia": ("Ethiopia", "ETH"), "kenya": ("Kenya", "KEN"), "sierraleone": ("Sierra Leone", "SLE"),
+        "zambia": ("Zambia", "ZMB"), "uganda": ("Uganda", "UGA"), "somalia": ("Somalia", "SOM"),
+    }
+
     @staticmethod
     def _col(df: pd.DataFrame, col_name: str, default: Any = np.nan) -> pd.Series:
         """Safely retrieves a column as a pandas Series matching df index, avoiding scalar bool indexing errors."""
@@ -152,21 +161,18 @@ class MTFMasterBuilder:
                 
                 if cfg.get("country"):
                     c_name = cfg["country"]
-                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB"}
+                    iso_map = {"Liberia": "LBR", "Guinea-Bissau": "GNB", "Namibia": "NAM", "Nigeria": "NGA", "Rwanda": "RWA", "Ethiopia": "ETH", "Kenya": "KEN", "Gambia": "GMB", "Mozambique": "MOZ", "Mali": "MLI", "Sierra Leone": "SLE", "Zambia": "ZMB", "Uganda": "UGA", "Somalia": "SOM"}
                     cfg["country_iso3"] = iso_map.get(c_name, c_name[:3].upper())
                     cfg["master_dta"] = f"MTF_2024_HH_{c_name}_Master.dta"
             except Exception as e:
                 pass
 
         if not cfg.get("country"):
-            cfg["country"] = "Guinea-Bissau"
-            cfg["country_iso3"] = "GNB"
-            cfg["survey_year"] = 2024
-            cfg["master_dta"] = "MTF_2024_HH_Guinea-Bissau_Master.dta"
-            cfg["currency"] = "XOF"
-            cfg["usd_rate"] = 605.0
-            cfg["lifeline_tariff"] = 128.0
-            cfg["basic_kwh_bundle"] = 365.0
+            raise ValueError(
+                "Country could not be determined (no country_config.yaml, no calibration workbook with a "
+                "Country Name, no 'country' column or recognisable file name). No default country is "
+                "assumed: add config/country_config.yaml or name the data file '<Country>_MTF_...dta'."
+            )
 
         if "raw_modules" not in cfg:
             cfg["raw_modules"] = {
@@ -186,6 +192,21 @@ class MTFMasterBuilder:
                 "time_use": {"primary": "section_i_time_use_roster.dta", "fallbacks": ["time_use.dta"]},
                 "appliances": {"primary": "section_f_appliance_roster.dta", "fallbacks": ["appliances.dta", "appliance.dta"]}
             }
+        # ISO3 must always accompany the country (it keys the tariff table): derive it from the
+        # country name when the config / workbook did not supply it.
+        if cfg.get("country") and not cfg.get("country_iso3"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"], cfg["country_iso3"] = self.COUNTRY_TABLE[key]
+            else:
+                print(f"[!] ISO3 code for '{cfg['country']}' is unknown: set 'country_iso3' in country_config.yaml "
+                      "or in the calibration workbook (Instructions_&_Metadata).")
+        elif cfg.get("country"):
+            key = re.sub(r"[^a-z]", "", str(cfg["country"]).lower())
+            if key in self.COUNTRY_TABLE:
+                cfg["country"] = self.COUNTRY_TABLE[key][0]   # canonical spelling, e.g. Guinea-Bissau
+        if cfg.get("country") and not cfg.get("master_dta"):
+            cfg["master_dta"] = f"MTF_{cfg.get('survey_year', 2024)}_HH_{cfg['country']}_Master.dta"
         return cfg
 
     def _resolve_file(self, mod_key: str) -> Optional[Path]:
@@ -283,6 +304,9 @@ class MTFMasterBuilder:
 
         candidates = [
             # 1. Target country-specific calibration workbook
+            self.base_dir / "Tools" / f"mtf_calibration_{cname}.xlsx",
+            self.base_dir / "Tools" / f"mtf_calibration_{iso3}.xlsx",
+            self.base_dir / f"MTF_{self.config.get('country', '')}_Calibration.xlsx",
             self.raw_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             self.base_dir / f"MTF_{cname.capitalize()}_Calibration.xlsx",
             Path(f"MTF_{cname.capitalize()}_Calibration.xlsx"),
@@ -294,14 +318,15 @@ class MTFMasterBuilder:
             Path(f"mtf_calibration_{iso3}.xlsx"),
             Path(f"mtf_calibration_{cname}.xlsx"),
             # 2. Project standard calibration workbook
+            self.base_dir / "Tools" / "mtf_calibration_standard.xlsx",
             self.base_dir / "config" / "mtf_calibration_standard.xlsx",
             self.raw_dir / "mtf_calibration_standard.xlsx",
             Path("mtf_calibration_standard.xlsx"),
             self.base_dir / "config" / "mtf_calibration.xlsx",
             self.raw_dir / "mtf_calibration.xlsx",
             Path("mtf_calibration.xlsx"),
-            # 3. Example Reference fallback
-            self.base_dir / "examples" / "guinea_bissau_reference" / "mtf_calibration_guinea_bissau.xlsx",
+            # (The Guinea-Bissau example workbook is intentionally NOT a fallback: its recodes and
+            #  stove typology belong to that country only.)
             # 4. Legacy Fallbacks
             self.base_dir / "config" / "other_specify_calibration.xlsx",
             self.base_dir / "Tools" / "other_specify_calibration.xlsx",
@@ -315,8 +340,31 @@ class MTFMasterBuilder:
             try:
                 xl = pd.ExcelFile(c)
 
+                # Country-specific sheets (recodes, stove typology) are applied ONLY if this
+                # workbook belongs to the country being processed. A generic/standard workbook
+                # (pre-filled for another country) contributes only the multi-country tariff table.
+                wb_country = ""
+                if "Instructions_&_Metadata" in xl.sheet_names:
+                    try:
+                        meta = xl.parse("Instructions_&_Metadata", header=None)
+                        for _, mrow in meta.iterrows():
+                            if str(mrow.iloc[0]).strip().lower() == "country name":
+                                wb_country = str(mrow.iloc[1]).strip().lower().replace(" ", "_").replace("-", "_")
+                                break
+                    except Exception:
+                        wb_country = ""
+                fname = c.name.lower()
+                applies = bool(cname) and (
+                    wb_country in (cname, iso3)
+                    or cname in fname.replace("-", "_")
+                    or (iso3 and f"_{iso3}" in fname)
+                )
+                if not applies:
+                    print(f"[*] Calibration workbook {c.name} is not specific to '{self.config.get('country')}': "
+                          f"using its National_Tariff_Benchmark only (no recodes / stove typology).")
+
                 # A. Ingest Other_Specify_Recodes
-                if "Other_Specify_Recodes" in xl.sheet_names:
+                if applies and "Other_Specify_Recodes" in xl.sheet_names:
                     df_cal = xl.parse("Other_Specify_Recodes")
                     code_col = "coordinator_approved_code" if "coordinator_approved_code" in df_cal.columns and df_cal["coordinator_approved_code"].notna().any() else "suggested_target_code"
                     if "variable_name" in df_cal.columns and "raw_text_response" in df_cal.columns and code_col in df_cal.columns:
@@ -338,7 +386,7 @@ class MTFMasterBuilder:
                         print(f"[*] Dynamic Recodes Active: Ingested {len(valid_rows)} recodes from {c.name}")
 
                 # B. Ingest Cookstove_Typology
-                if "Cookstove_Typology" in xl.sheet_names:
+                if applies and "Cookstove_Typology" in xl.sheet_names:
                     df_cs = xl.parse("Cookstove_Typology")
                     if "questionnaire_code" in df_cs.columns:
                         for _, r in df_cs.iterrows():
@@ -377,12 +425,13 @@ class MTFMasterBuilder:
                             matched = df_tf[df_tf["iso3"].astype(str).str.upper().str.strip() == iso3.upper()]
                             if not matched.empty:
                                 val = float(matched.iloc[0]["tariff_per_kwh_local"])
-                                self.tariff_per_kwh = val
+                                if not hasattr(self, "tariff_per_kwh"):   # highest-priority workbook wins
+                                    self.tariff_per_kwh = val
                                 print(f"[*] Dynamic Tariff Benchmark Active: Loaded {val} local currency/kWh from {c.name} [Sheet: National_Tariff_Benchmark]")
                     except Exception as tf_err:
                         print(f"[!] Note: Could not parse National_Tariff_Benchmark from {c}: {tf_err}")
 
-                if self.excel_recodes or self.cookstove_typology or hasattr(self, "tariff_per_kwh"):
+                if (self.excel_recodes or self.cookstove_typology) and hasattr(self, "tariff_per_kwh"):
                     return
             except Exception as e:
                 print(f"[!] Note: Could not read calibration from {c}: {e}")
@@ -1646,7 +1695,14 @@ class MTFMasterBuilder:
         df["elc_sft_tier"] = elc_sft
 
         # Affordability Tier (365 kWh < 5% HH exp)
-        tariff_avg = getattr(self, "tariff_per_kwh", 2.7072)
+        if not hasattr(self, "tariff_per_kwh"):
+            raise ValueError(
+                f"No electricity tariff found for ISO3 '{self.config.get('country_iso3')}'. Add a row to the "
+                "'National_Tariff_Benchmark' sheet of the country calibration workbook "
+                "(columns: iso3, tariff_per_kwh_local). The affordability tier is never computed with "
+                "another country's tariff."
+            )
+        tariff_avg = self.tariff_per_kwh
         cost_365 = tariff_avg * 365.0
         share_365 = cost_365 / df["exp_total_yr"].clip(lower=1.0)
         elc_affrd = pd.Series(5.0, index=df.index)
@@ -1788,7 +1844,21 @@ class MTFMasterBuilder:
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         print(f"[*] Exporting compiled MTF Master dataset to: {output_path.resolve()}...")
-        self.df_master.to_stata(output_path, write_index=False, version=118)
+        # Keep the survey's own region (admin-1) value labels so downstream steps take region
+        # names from the data instead of a hard-coded country list.
+        vlabels = {}
+        try:
+            f_admin = self._resolve_file("admin_info")
+            if f_admin is not None and "SEC_A_Q01" in self.df_master.columns:
+                with pd.io.stata.StataReader(f_admin) as rd:
+                    rd.read(convert_categoricals=False)
+                    lab = rd.value_labels().get("SEC_A_Q01")
+                if lab:
+                    vlabels["SEC_A_Q01"] = {int(k): str(v)[:80] for k, v in lab.items()}
+        except Exception as lab_err:
+            print(f"[!] Could not carry region value labels into the master dataset: {lab_err}")
+        self.df_master.to_stata(output_path, write_index=False, version=118,
+                                value_labels=vlabels if vlabels else None)
         print(f"✓ Successfully wrote {len(self.df_master):,} rows and {len(self.df_master.columns):,} columns.")
         return output_path
 

@@ -97,6 +97,46 @@ class MTFEngine:
         self.results: Dict[str, Any] = {}
         self.sheets: Dict[str, pd.DataFrame] = {}
 
+    def _read_calibration_metadata(self, country: Optional[str]) -> Dict[str, Any]:
+        """SURVEY_YEAR / CURRENCY_CODE from the country calibration workbook.
+
+        Used only if the workbook's 'Country Name' matches the detected country, so a
+        template workbook pre-filled for another country is never applied by mistake.
+        """
+        out: Dict[str, Any] = {}
+        if not country:
+            return out
+        try:
+            import openpyxl
+        except ImportError:
+            return out
+        dirs = [self.tools_dir, self.data_path.parent, self.data_path.parent.parent, Path("config"), Path("Tools"), Path("Data"), Path(".")]
+        for d in dirs:
+            if not d or not Path(d).exists():
+                continue
+            for f in list(Path(d).glob("MTF_*_Calibration.xlsx")) + list(Path(d).glob("mtf_calibration*.xlsx")):
+                try:
+                    wb = openpyxl.load_workbook(f, data_only=True, read_only=True)
+                    if "Instructions_&_Metadata" not in wb.sheetnames:
+                        continue
+                    meta = {}
+                    for row in wb["Instructions_&_Metadata"].iter_rows(values_only=True):
+                        if row and len(row) >= 2 and row[0] is not None and row[1] is not None:
+                            meta[str(row[0]).strip().lower()] = str(row[1]).strip()
+                    if meta.get("country name", "").lower() != country.lower():
+                        continue
+                    yr = re.search(r"(19|20)\d\d", meta.get("survey wave / year", ""))
+                    if yr:
+                        out["SURVEY_YEAR"] = int(yr.group(0))
+                    cur = re.search(r"\(([A-Z]{3})\)", meta.get("national currency name & code", ""))
+                    if cur:
+                        out["CURRENCY_CODE"] = cur.group(1)
+                    if out:
+                        return out
+                except Exception:
+                    continue
+        return out
+
     def set_tok(self, key: str, val: Any):
         """Sets calibrated token key formatted as {{KEY}}."""
         self.results["{{" + key + "}}"] = val
@@ -544,14 +584,24 @@ class MTFEngine:
         # =====================================================================
         reg_col = "SEC_A_Q01" if "SEC_A_Q01" in df.columns else ("region" if "region" in df.columns else None)
         s9_rows = []
-        gb_reg_names = {
-            1: "Tombali", 2: "Quinara", 3: "Oio", 4: "Biombo", 5: "BolamaBijags",
-            6: "Bafata", 7: "Gabu", 8: "Cacheu", 10: "SAB_Bissau"
-        }
+        # Region names come from the dataset's own Stata value labels (no country-specific
+        # list is hard-coded). Without labels, a neutral "Region <code>" name is used.
+        reg_names = {}
+        if reg_col and self.data_path.suffix.lower() == ".dta":
+            try:
+                lab_df = pd.read_stata(self.data_path, columns=[reg_col], convert_categoricals=True)
+                if isinstance(lab_df[reg_col].dtype, pd.CategoricalDtype):
+                    pairs = pd.DataFrame({"c": df[reg_col], "l": lab_df[reg_col].astype(str)}).drop_duplicates()
+                    reg_names = {c: l for c, l in zip(pairs["c"], pairs["l"]) if pd.notna(c) and l not in ("nan", "None")}
+            except Exception as lab_err:
+                print(f"    [!] Could not read region value labels ({lab_err}); using 'Region <code>'.")
         if reg_col:
-            for r_code, r_name in gb_reg_names.items():
+            n_regions = 0
+            for r_code in sorted(df[reg_col].dropna().unique()):
+                r_name = reg_names.get(r_code) or f"Region {int(r_code) if float(r_code).is_integer() else r_code}"
                 r_mask = df[reg_col] == r_code
                 if r_mask.sum() == 0: continue
+                n_regions += 1
                 e_rate = svy_pct(elec_acc, w, r_mask)
                 g_rate = svy_pct(grid_hh.astype(float), w, r_mask)
                 s_rate = svy_pct(solar_hh.astype(float), w, r_mask)
@@ -571,13 +621,17 @@ class MTFEngine:
                     "MECS Access (%)": m_rate,
                     "MECS Access [95% CI]": f"{m_rate:.1f}%"
                 })
-                r_tag = r_name.upper().replace(" ", "_")
+                import unicodedata
+                _ascii = unicodedata.normalize("NFKD", r_name).encode("ascii", "ignore").decode()
+                r_tag = re.sub(r"[^A-Z0-9]+", "_", _ascii.upper()).strip("_")
                 self.set_tok(f"REG_{r_tag}_ELEC", e_rate)
                 self.set_tok(f"REG_{r_tag}_GRID", g_rate)
                 self.set_tok(f"REG_{r_tag}_SOLAR", s_rate)
                 self.set_tok(f"REG_{r_tag}_T45", t_rate)
                 self.set_tok(f"REG_{r_tag}_MECS", m_rate)
         self.sheets["Regional_Disagg"] = pd.DataFrame(s9_rows)
+        if reg_col and s9_rows:
+            self.set_tok("ADMIN1_COUNT", n_regions)
 
         # =====================================================================
         # SHEET 10: Gender_Profiles
@@ -618,6 +672,8 @@ class MTFEngine:
             if not (s_dir and s_dir.exists()):
                 continue
             for cal_f in list(s_dir.glob("MTF_*_Calibration.xlsx")) + list(s_dir.glob("mtf_calibration*.xlsx")):
+                if any(t in cal_f.name.lower() for t in ("standard", "template")):
+                    continue  # generic workbooks are pre-filled for another country
                 m = re.match(r"MTF_(.+)_Calibration\.xlsx", cal_f.name)
                 if m and m.group(1).lower() not in ["standard", "template"]:
                     detected_cname = m.group(1).replace("_", " ").title()
@@ -644,10 +700,24 @@ class MTFEngine:
             elif "country" in df.columns:
                 detected_cname = str(df["country"].iloc[0]).strip().title()
             else:
-                detected_cname = "Guinea-Bissau"
+                detected_cname = None  # never assume a country: caller must pass --country
 
-        self.set_tok("COUNTRY_NAME", detected_cname)
-        self.set_tok("COUNTRY", detected_cname)
+        if detected_cname:
+            self.set_tok("COUNTRY_NAME", detected_cname)
+            self.set_tok("COUNTRY", detected_cname)
+        else:
+            print("    [!] Country could not be detected from the calibration workbook or the data; "
+                  "COUNTRY_NAME is NOT set (pass --country to inject_report.py).")
+
+        # ─── SURVEY DESIGN & METADATA TOKENS (all computed from the data / calibration) ──
+        self.set_tok("SAMPLE_SIZE", int(len(df)))
+        if "hh_head_gender" in df.columns:
+            self.set_tok("MHH_SHARE", svy_pct(mhh.astype(float), w))
+            self.set_tok("FHH_SHARE", svy_pct(fhh.astype(float), w))
+        if "strata_id" in df.columns:
+            self.set_tok("STRATA_COUNT", int(df["strata_id"].nunique()))
+        for meta_k, meta_v in self._read_calibration_metadata(detected_cname).items():
+            self.set_tok(meta_k, meta_v)
 
         # ─── COMPREHENSIVE STOVE TYPOLOGY TOKENS ─────────────────────────────────
         stype_col = None
@@ -998,7 +1068,7 @@ class MTFEngine:
 
 def find_latest_calibration_file() -> Optional[Path]:
     """Finds the most recently modified calibration workbook if present across standard directories."""
-    search_dirs = [Path("config"), Path("Tools"), Path("Data"), Path("examples/guinea_bissau_reference"), Path(".."), Path(".")]
+    search_dirs = [Path("config"), Path("Tools"), Path("Data"), Path(".."), Path(".")]
     candidates = []
     for s_dir in search_dirs:
         if s_dir.exists():

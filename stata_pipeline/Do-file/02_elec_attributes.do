@@ -345,15 +345,45 @@
 
 	*===========================================================================
 	*  G. AFFORDABILITY TIER (MTF standard: 365 kWh/yr < 5% HH expenditure)
-	*  Tariff: ERONGO RED FY24/25 average = N$2.7072/kWh
+	*  Tariff: $tariff_per_kwh (local currency/kWh) from the country calibration
+	*          workbook (National_Tariff_Benchmark) via config/sync_config.py
 	*  Threshold: cost of 365 kWh/yr ÷ annual HH expenditure < 5%
 	*  Tier 2 = unaffordable (≥5%); Tier 5 = affordable (<5%)
 	*===========================================================================
 
-	local tariff_avg = 2.7072   // N$/kWh, average of prepaid and postpaid
+	* Tariff source: (1) global tariff_per_kwh (set by 00_country_globals.do / sync_config.py), else
+	*               (2) sheet National_Tariff_Benchmark of the country calibration workbook,
+	*                   matched on $country_iso3. There is NO default tariff.
+	if "$tariff_per_kwh" == "" {
+		local cl = lower(subinstr(subinstr("$country", "-", "_", .), " ", "_", .))
+		foreach f in "$tools/mtf_calibration_`cl'.xlsx" "$user/Tools/mtf_calibration_`cl'.xlsx" ///
+				"$user/config/mtf_calibration_`cl'.xlsx" "$user/config/mtf_calibration_standard.xlsx" {
+			if "$tariff_per_kwh" == "" {
+				capture confirm file "`f'"
+				if !_rc {
+					preserve
+						capture import excel "`f'", sheet("National_Tariff_Benchmark") firstrow clear
+						if !_rc {
+							capture keep if upper(iso3) == upper("$country_iso3")
+							if !_rc & _N >= 1 {
+								global tariff_per_kwh = tariff_per_kwh_local[1]
+								global tariff_source "`f'"
+							}
+						}
+					restore
+				}
+			}
+		}
+	}
+	if "$tariff_per_kwh" == "" {
+		di as error "No electricity tariff for $country_iso3: add a row to National_Tariff_Benchmark in the country calibration workbook (or define global tariff_per_kwh)."
+		exit 198
+	}
+	di " Affordability tariff: $tariff_per_kwh local currency/kWh (source: $tariff_source)"
+	local tariff_avg = $tariff_per_kwh   // local currency per kWh
 
 	gen elec_cost_365kwh = `tariff_avg' * 365
-	lab var elec_cost_365kwh "Annual cost of 365 kWh at Erongo RED FY24/25 tariff (N$)"
+	lab var elec_cost_365kwh "Annual cost of 365 kWh at the country tariff (local currency)"
 
 	gen elec_share_365kwh = elec_cost_365kwh / exp_total_yr   // may be missing if exp==0
 	lab var elec_share_365kwh "Share of 365 kWh annual cost in total HH expenditure"
