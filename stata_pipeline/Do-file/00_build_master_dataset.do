@@ -898,32 +898,41 @@
 	duplicates drop
 	save "$wip_hh/fuel_time.dta", replace
 
-	** Cooking time by gender (time_use.dta)
-	use "$raw_hh/`fn_time_use'", clear
-	capture confirm variable interview__id
-	if _rc {
-		capture confirm variable interview__key
-		if !_rc clonevar interview__id = interview__key
+	** Cooking time by gender (time_use.dta). The module is optional: if the country survey has no
+	** time-use roster, cooktime_female / cooktime_male are simply not created (logged, not faked).
+	global have_time_use 0
+	capture confirm file "$raw_hh/`fn_time_use'"
+	if !_rc global have_time_use 1
+	if $have_time_use == 0 {
+		di as error " NOTE: time-use roster not found (`fn_time_use'): cooking-time-by-gender variables are NOT created."
 	}
-	drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
-	keep if inlist(time_use__id, 1, 2)   // women and girls
-	bys interview__id: egen cooktime_female = total(SEC_L_Q02)
-	keep interview__id cooktime_female
-	duplicates drop
-	save "$wip_hh/cooktime_female.dta", replace
+	if $have_time_use == 1 {
+		use "$raw_hh/`fn_time_use'", clear
+		capture confirm variable interview__id
+		if _rc {
+			capture confirm variable interview__key
+			if !_rc clonevar interview__id = interview__key
+		}
+		drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
+		keep if inlist(time_use__id, 1, 2)   // women and girls
+		bys interview__id: egen cooktime_female = total(SEC_L_Q02)
+		keep interview__id cooktime_female
+		duplicates drop
+		save "$wip_hh/cooktime_female.dta", replace
 
-	use "$raw_hh/`fn_time_use'", clear
-	capture confirm variable interview__id
-	if _rc {
-		capture confirm variable interview__key
-		if !_rc clonevar interview__id = interview__key
+		use "$raw_hh/`fn_time_use'", clear
+		capture confirm variable interview__id
+		if _rc {
+			capture confirm variable interview__key
+			if !_rc clonevar interview__id = interview__key
+		}
+		drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
+		keep if inlist(time_use__id, 3, 4)   // men and boys
+		bys interview__id: egen cooktime_male = total(SEC_L_Q02)
+		keep interview__id cooktime_male
+		duplicates drop
+		save "$wip_hh/cooktime_male.dta", replace
 	}
-	drop if SEC_L_Q02 > 1440 & SEC_L_Q02 != .a
-	keep if inlist(time_use__id, 3, 4)   // men and boys
-	bys interview__id: egen cooktime_male = total(SEC_L_Q02)
-	keep interview__id cooktime_male
-	duplicates drop
-	save "$wip_hh/cooktime_male.dta", replace
 
 	** Appliances aggregation from appliance.dta / appliances.dta
 	preserve
@@ -988,8 +997,10 @@
 	** Merge time use and appliances into master
 	use "$wip_hh/$master_dta", clear
 	merge 1:1 interview__id using "$wip_hh/fuel_time.dta", nogen
-	merge 1:1 interview__id using "$wip_hh/cooktime_female.dta", nogen
-	merge 1:1 interview__id using "$wip_hh/cooktime_male.dta", nogen
+	if $have_time_use == 1 {
+		merge 1:1 interview__id using "$wip_hh/cooktime_female.dta", nogen
+		merge 1:1 interview__id using "$wip_hh/cooktime_male.dta", nogen
+	}
 	merge 1:1 interview__id using "$wip_hh/appliances_agg.dta", nogen
 	recode is_verylow is_low is_med is_high is_veryhigh ///
 		has_lights has_charger has_radio has_tv has_fridge has_iron ///

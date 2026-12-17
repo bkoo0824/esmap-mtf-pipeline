@@ -437,9 +437,13 @@
 	}
 
 	* Cooking time by gender (min/day)
-	svy: mean cooktime_female cooktime_male
-	scalar json_WOMEN_COOK_TIME = e(b)[1,1]
-	scalar json_MEN_COOK_TIME   = e(b)[1,2]
+	capture confirm variable cooktime_female cooktime_male
+	if !_rc {
+		svy: mean cooktime_female cooktime_male
+		scalar json_WOMEN_COOK_TIME = e(b)[1,1]
+		scalar json_MEN_COOK_TIME   = e(b)[1,2]
+	}
+	else di as error " NOTE: no cooking-time variables (no time-use module): WOMEN/MEN_COOK_TIME not exported."
 
 
 	*===========================================================================

@@ -100,6 +100,10 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
             continue
         primary_fn = val.get("primary", "") if isinstance(val, dict) else str(val)
         lines.append(f'global fn_{key:<13} "{primary_fn}"')
+        # The Stata build script reads these two names (no underscore / singular)
+        alias = {"stove_fuel": "stovefuel", "appliances": "appliance"}.get(key)
+        if alias:
+            lines.append(f'global fn_{alias:<13} "{primary_fn}"')
 
     output_do_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_do_path, "w", encoding="utf-8") as f:
