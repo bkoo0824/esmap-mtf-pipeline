@@ -509,6 +509,41 @@ class MTFMasterBuilder:
         print("=" * 70)
         return self.df_master
 
+    @staticmethod
+    def _label_text(path, col, index):
+        """Value-label text of `col` (lower-case), aligned to `index`; None if unlabeled."""
+        try:
+            t = pd.read_stata(path, columns=[col], convert_categoricals=True)[col]
+        except Exception:
+            return None
+        if not isinstance(t.dtype, pd.CategoricalDtype):
+            return None
+        return t.astype(object).where(t.notna(), None).astype(str).str.lower().reindex(index) if len(t) == len(index) else None
+
+    @staticmethod
+    def _classify_education(lbl):
+        """Data-driven education tier (0 none, 1 primary, 2 secondary, 3 higher) from label text."""
+        t = pd.Series(np.nan, index=lbl.index)
+        l = lbl.fillna("")
+        t[l.str.contains(r"pre-?school|nursery|koran|no (?:formal )?(?:school|educ)|none|never|other|outro|nenhum")] = 0.0
+        t[l.str.contains(r"primary|elementary|basic ?1|1-6|1st cycle|fundamental")] = 1.0
+        t[l.str.contains(r"secondary|basic ?7|7-9|lower sec|junior|middle|2nd cycle|3rd cycle|high school")] = 2.0
+        t[l.str.contains(r"technical|vocation|tertiary|higher|universit|college|post-?sec|bachelor|master")] = 3.0
+        t[l.str.strip().isin(["", "nan", "none_", "don't know", "refused"]) & t.isna()] = np.nan
+        return t
+
+    @staticmethod
+    def _classify_marital(lbl):
+        """Data-driven marital groups; same precedence as the Stata export."""
+        l = lbl.fillna("")
+        g = pd.Series(None, index=lbl.index, dtype=object)
+        g[l.str.contains(r"single")] = "single"
+        g[l.str.contains(r"married|cohabit|union|partner")] = "married"
+        g[l.str.contains(r"never|unmarried")] = "single"
+        g[l.str.contains(r"divorc|separat")] = "divsep"
+        g[l.str.contains(r"widow")] = "widow"
+        return g
+
     def _process_demographics(self) -> pd.DataFrame:
         f_path = self._resolve_file("hhroster")
         if not f_path:
@@ -561,24 +596,33 @@ class MTFMasterBuilder:
         edu_raw = heads["SEC_A1_Q8"] if "SEC_A1_Q8" in heads.columns else (heads["SEC_B_Q05"] if "SEC_B_Q05" in heads.columns else None)
         if edu_raw is not None:
             q7 = heads.get("SEC_A1_Q7", pd.Series(np.nan, index=heads.index))
+            edu_col = "SEC_A1_Q8" if "SEC_A1_Q8" in heads.columns else "SEC_B_Q05"
+            lbl = self._label_text(f_path, edu_col, df_raw.index)
             edu_tier = pd.Series(np.nan, index=heads.index)
-            if edu_raw.max() > 6:
-                # Full Survey Solutions CAPI 35-grade education scale
-                edu_tier.loc[edu_raw.isin([1, 2]) | (q7 == 2)] = 0.0
-                edu_tier.loc[edu_raw.between(3, 9)] = 1.0
-                edu_tier.loc[edu_raw.between(10, 16)] = 2.0
-                edu_tier.loc[edu_raw.between(17, 35)] = 3.0
+            if lbl is not None:
+                edu_tier = self._classify_education(lbl.loc[heads.index])
+                if "SEC_A1_Q7" in heads.columns:   # "ever attended school?" -> No means no education
+                    q7l = self._label_text(f_path, "SEC_A1_Q7", df_raw.index)
+                    if q7l is not None:
+                        edu_tier[q7l.loc[heads.index].str.strip().isin(["no", "não", "nao", "non"])] = 0.0
+                unk = edu_raw[edu_tier.isna() & edu_raw.notna()].unique().tolist()
+                if unk:
+                    print(f"  [WARN] education codes not classifiable from labels: {unk}")
             else:
-                edu_tier.loc[edu_raw.isin([1, 555]) | q7.isin([0, 2])] = 0.0
-                edu_tier.loc[edu_raw == 2] = 1.0
-                edu_tier.loc[edu_raw.isin([3, 4])] = 2.0
-                edu_tier.loc[edu_raw.isin([5, 6])] = 3.0
+                print("  [WARN] education variable has no value labels; head education left missing (n/a)")
             heads_clean["hh_head_educ"] = edu_tier
             heads_clean["head_educ_none"] = np.where(edu_tier.notna(), (edu_tier == 0).astype(float), np.nan)
             heads_clean["head_educ_prim"] = np.where(edu_tier.notna(), (edu_tier == 1).astype(float), np.nan)
             heads_clean["head_educ_sec"]  = np.where(edu_tier.notna(), (edu_tier == 2).astype(float), np.nan)
             heads_clean["head_educ_high"] = np.where(edu_tier.notna(), (edu_tier == 3).astype(float), np.nan)
 
+        mcol = "SEC_B_Q04" if "SEC_B_Q04" in heads.columns else ("SEC_A1_Q10" if "SEC_A1_Q10" in heads.columns else None)
+        if mcol:
+            mlbl = self._label_text(f_path, mcol, df_raw.index)
+            if mlbl is not None:
+                grp = self._classify_marital(mlbl.loc[heads.index])
+                for g in ["single", "married", "widow", "divsep"]:
+                    heads_clean[f"head_marital_{g}"] = np.where(grp.notna(), (grp == g).astype(float), np.nan)
         df_demo = hhsize.merge(heads_clean, on="interview__id", how="left")
         return df_demo
 
@@ -979,35 +1023,28 @@ class MTFMasterBuilder:
         emit_agg["weighted_emit_tier"] = np.floor(ratio + 0.5).clip(0, 5)
         df = df.merge(emit_agg[["interview__id", "weighted_emit_tier", "stove_count"]], on="interview__id", how="left")
 
-        # Stacking summary: clean_stove, ics, trad_stove, stove_stacking
+        # Stacking summary (same definitions as Stata 00_build_master_dataset.do, section C):
+        # clean = emission tier >= 4, ICS = tier 3, traditional = tier 0; stacking = owns >= 2 stoves
         try:
-            stype_code = pd.Series(np.nan, index=stoves.index)
-            stype_code.loc[stype.isin([1, 2, 3, 5, 22])] = 1.0
-            stype_code.loc[stype.isin([4, 6, 7, 8, 9, 20, 21])] = 2.0
-            stype_code.loc[stype.isin([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23])] = 3.0
-            stoves["stove_type_cat"] = stype_code
-
-            counts = stoves.groupby("interview__id").size() - 1
-            stoves["stacking_num"] = stoves["interview__id"].map(counts)
-            wide = stoves.pivot(index="interview__id", columns="cookstoves__id", values=["stove_type_cat", "stacking_num"])
-            wide.columns = [f"{col}_{int(val)}" for col, val in wide.columns]
-            if "stacking_num_1" in wide.columns:
-                wide["stove_stacking"] = wide["stacking_num_1"] + 1.0
-            else:
-                wide["stove_stacking"] = 1.0
-
-            s_cols = [c for c in wide.columns if c.startswith("stove_type_cat_")]
-            wide["clean_stove"] = wide[s_cols].isin([3]).any(axis=1).astype(float)
-            wide["ics"] = wide[s_cols].isin([2]).any(axis=1).astype(float)
-            wide["trad_stove"] = wide[s_cols].isin([1]).any(axis=1).astype(float)
-
-            df = df.merge(wide[["clean_stove", "ics", "trad_stove", "stove_stacking"]].reset_index(), on="interview__id", how="left")
-            df["clean_stove"] = df["clean_stove"].fillna(0.0)
-            df["ics"] = df["ics"].fillna(0.0)
-            df["trad_stove"] = df["trad_stove"].fillna(0.0)
-            df["stove_stacking"] = df["stove_stacking"].fillna(0.0)
-        except Exception:
-            pass
+            has_type = stoves["SEC_G_Q05"].notna() if "SEC_G_Q05" in stoves.columns else pd.Series(True, index=stoves.index)
+            g = pd.DataFrame({
+                "interview__id": stoves["interview__id"],
+                "is_clean": (stoves["emit_tier"] >= 4).astype(float),
+                "is_trad": (stoves["emit_tier"] == 0).astype(float),
+                "is_ics": (stoves["emit_tier"] == 3).astype(float),
+                "has_type": has_type.astype(float),
+            }).groupby("interview__id").agg(clean_stove=("is_clean", "max"), trad_stove=("is_trad", "max"),
+                                            ics=("is_ics", "max"), num_stoves=("has_type", "sum")).reset_index()
+            g["stove_stacking"] = (g["num_stoves"] >= 2).astype(float)
+            g["multi_biomass_stacking"] = ((g["stove_stacking"] == 1) & (g["clean_stove"] == 0)).astype(float)
+            g["stacking_dilution"] = ((g["clean_stove"] == 1) & ((g["trad_stove"] == 1) | (g["ics"] == 1))).astype(float)
+            cols = ["clean_stove", "ics", "trad_stove", "stove_stacking", "multi_biomass_stacking", "stacking_dilution"]
+            df = df.drop(columns=[c for c in cols if c in df.columns]).merge(g[["interview__id"] + cols], on="interview__id", how="left")
+            for c in cols:
+                df[c] = df[c].fillna(0.0)
+            df["own_both_stoves"] = ((df["clean_stove"] == 1) & (df["trad_stove"] == 1)).astype(float)  # as 06_analytical_enhancements.do
+        except Exception as exc:
+            print(f"  [WARN] stove stacking summary not computed: {exc}")
 
         return df
 
@@ -1594,10 +1631,10 @@ class MTFMasterBuilder:
         # Grid outage duration (SEC_C_Q30 from Q30a hr + Q30b min)
         q30_hr = df["SEC_C_Q30a"].replace({888: np.nan}).copy() if "SEC_C_Q30a" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q29" in df.columns:
-            q30_hr.loc[df["SEC_C_Q29"] == 111] = 0.0
+            q30_hr.loc[df["SEC_C_Q29"].isin([0, 111])] = 0.0
         q30_min = df["SEC_C_Q30b"].replace({888: np.nan}).copy() if "SEC_C_Q30b" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q29" in df.columns:
-            q30_min.loc[df["SEC_C_Q29"] == 111] = 0.0
+            q30_min.loc[df["SEC_C_Q29"].isin([0, 111])] = 0.0
         q30_min.loc[q30_hr.notna() & q30_min.isna()] = 0.0
         q30_hr.loc[q30_hr.isna() & q30_min.notna()] = 0.0
         df["SEC_C_Q30"] = q30_hr + (q30_min / 60.0)
@@ -1605,10 +1642,10 @@ class MTFMasterBuilder:
         # Mini-grid outage duration (SEC_C_Q68 from Q68a hr + Q68b min)
         q68_hr = df["SEC_C_Q68a"].replace({888: np.nan}).copy() if "SEC_C_Q68a" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q67" in df.columns:
-            q68_hr.loc[df["SEC_C_Q67"] == 111] = 0.0
+            q68_hr.loc[df["SEC_C_Q67"].isin([0, 111])] = 0.0
         q68_min = df["SEC_C_Q68b"].replace({888: np.nan}).copy() if "SEC_C_Q68b" in df.columns else pd.Series(np.nan, index=df.index)
         if "SEC_C_Q67" in df.columns:
-            q68_min.loc[df["SEC_C_Q67"] == 111] = 0.0
+            q68_min.loc[df["SEC_C_Q67"].isin([0, 111])] = 0.0
         q68_min.loc[q68_hr.notna() & q68_min.isna()] = 0.0
         q68_hr.loc[q68_hr.isna() & q68_min.notna()] = 0.0
         df["SEC_C_Q68"] = q68_hr + (q68_min / 60.0)
@@ -1791,7 +1828,7 @@ class MTFMasterBuilder:
         df["wtp_solar_6m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1)).astype(float), np.nan)
         df["wtp_solar_12m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1) | (q_e4 == 1)).astype(float), np.nan)
         df["wtp_solar_24m"] = np.where(e_valid, ((q_e2 == 1) | (q_e3 == 1) | (q_e4 == 1) | (q_e5 == 1)).astype(float), np.nan)
-        df["wtp_solar_never"] = np.where(q_e5.notna(), (q_e5 == 2).astype(float), np.nan)
+        df["wtp_solar_never"] = np.where(e_valid, (df["wtp_solar_24m"] == 0).astype(float), np.nan)  # as Stata 06: no acceptance at any term
 
         # Solar WTP by System Tier and Subsidy Level
         sys_col = self._col(df, "solar_system", np.nan)

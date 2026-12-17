@@ -810,16 +810,6 @@ class MTFEngine:
             self.set_tok("CREDIT_ACCESS_MHH", svy_pct(c_ser, w, mhh))
             self.set_tok("CREDIT_ACCESS_FHH", svy_pct(c_ser, w, fhh))
 
-        if "hh_head_marital" in df.columns:
-            m_stat = df["hh_head_marital"]
-            # 1=Married, 2=Cohabiting, 3=Widowed, 4=Divorced, 5=Separated, 6=Single
-            marr_mask = m_stat.isin([1, 2]).astype(float)
-            wid_mask = (m_stat == 3).astype(float)
-            self.set_tok("HEAD_MARITAL_MARRIED_MHH", svy_pct(marr_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_MARRIED_FHH", svy_pct(marr_mask, w, fhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_MHH", svy_pct(wid_mask, w, mhh))
-            self.set_tok("HEAD_MARITAL_WIDOW_FHH", svy_pct(wid_mask, w, fhh))
-
         # Additional analytical indicators (Matching 07_export.do)
         if "women_fuel_min_day" in df.columns:
             self.set_tok("WOMEN_FUEL_TIME", svy_mean_val(df["women_fuel_min_day"], w, decimals=1))
@@ -841,8 +831,18 @@ class MTFEngine:
         if "cooktime_male" in df.columns:
             self.set_tok("MEN_COOK_TIME", svy_mean_val(df["cooktime_male"], w, decimals=1))
 
+        # Grid-household attribute deficits (Stata 06: deficit_<attr> = elc_<attr>_tier < 4 for grid HHs)
+        if "elec_tech_type" in df.columns:
+            for _a in ["cap", "avbl", "rel", "qual", "affrd", "leg", "sft"]:
+                _c = f"elc_{_a}_tier"
+                if f"deficit_{_a}" not in df.columns and _c in df.columns:
+                    df[f"deficit_{_a}"] = np.where(df["elec_tech_type"] == 1, (df[_c] < 4).astype(float), np.nan)
+
         if "stacking_dilution" in df.columns:
-            self.set_tok("PCT_STACKING_DILUTION", svy_pct(df["stacking_dilution"], w))
+            dil = df["stacking_dilution"].astype(float)
+            if "cs_exp_tier" in df.columns:   # as Stata 06: dilution only if exposure tier <= 2
+                dil = ((dil == 1) & (df["cs_exp_tier"] <= 2) & df["cs_exp_tier"].notna()).astype(float)
+            self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w))
         if "own_both_stoves" in df.columns:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["own_both_stoves"], w))
         elif "stove_stacking" in df.columns:
