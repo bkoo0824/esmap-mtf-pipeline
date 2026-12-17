@@ -74,6 +74,37 @@ def read_stove_typology(calibration_path):
     return {"emit": " ".join(emit), "efcy": " ".join(efcy), "group": " ".join(grp)}
 
 
+def write_recode_csv(calibration_path, out_csv):
+    """Numeric other-specify recodes (override else suggested code) as variable,text,code for Stata.
+    Text is lower-cased and trimmed (Stata side uses ustrlower/strtrim). Returns number of rows."""
+    import csv
+    import openpyxl
+    wb = openpyxl.load_workbook(calibration_path, data_only=True, read_only=True)
+    n = 0
+    seen = {}
+    if "Other_Specify_Recodes" in wb.sheetnames:
+        rows = list(wb["Other_Specify_Recodes"].iter_rows(values_only=True))
+        hdr = [str(h).strip() if h is not None else "" for h in rows[0]] if rows else []
+        if all(c in hdr for c in ("variable_name", "raw_text_response", "suggested_target_code")):
+            iv, it, isg = hdr.index("variable_name"), hdr.index("raw_text_response"), hdr.index("suggested_target_code")
+            ia = hdr.index("coordinator_approved_code") if "coordinator_approved_code" in hdr else None
+            for r in rows[1:]:
+                if not r or r[iv] is None or r[it] is None:
+                    continue
+                code = r[ia] if ia is not None and r[ia] is not None else r[isg]
+                try:
+                    code = float(str(code).strip())
+                except (TypeError, ValueError):
+                    continue
+                seen[(str(r[iv]).strip(), str(r[it]).strip().lower())] = code
+    with open(out_csv, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["variable", "text", "code"])
+        for (v, t), c in seen.items():
+            w.writerow([v, t, int(c) if c == int(c) else c]); n += 1
+    return n
+
+
 def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=None, data_dir=None):
     base_dir = Path(__file__).resolve().parent.parent
     if config_yaml_path is None:
@@ -141,6 +172,13 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
                   f'global stove_group_map "{st["group"]}"', ""]
     else:
         print("WARNING: no Cookstove_Typology sheet; stove maps not written (Stata build will stop).")
+
+    # Other-specify recodes from the workbook -> CSV that the Stata build reads
+    recode_csv = output_do_path.parent / "00_other_specify_recodes.csv"
+    output_do_path.parent.mkdir(parents=True, exist_ok=True)
+    n_rec = write_recode_csv(calibration_path, recode_csv) if calibration_path.exists() else 0
+    lines += ["* Other-specify recodes from the calibration workbook (variable,text,code)",
+              f'global recode_csv "{recode_csv.as_posix()}"', ""]
 
     # Raw modules
     raw_mods = cfg.get("raw_modules", {})

@@ -694,10 +694,26 @@
 	drop if SEC_G_Q03 == "Does not cook" | SEC_G_Q03 == "microwave oven"
 	capture confirm variable SEC_G_Q05_oth
 	if !_rc {
-		replace SEC_G_Q05 = 1  if SEC_G_Q05_oth == "Fire wood" | SEC_G_Q05_oth == "Wood" | SEC_G_Q05_oth == "open fire on the ground"
-		replace SEC_G_Q05 = 19 if SEC_G_Q05_oth == "four plate stove"
-		replace SEC_G_Q05 = 23 if SEC_G_Q05_oth == "Gas-Eletric stove"
-		replace SEC_G_Q05 = 22 if SEC_G_Q05_oth == "Traditional stove"
+		* other-specify -> code, from the calibration workbook (via sync_config.py CSV); nothing is hard-coded here
+		capture confirm file "$recode_csv"
+		if _rc {
+			display as error "Recode file not found (global recode_csv): run mtf.py globals."
+			exit 601
+		}
+		tempfile _rc_map
+		preserve
+			import delimited using "$recode_csv", clear varnames(1) stringcols(1 2) encoding("utf-8")
+			keep if variable == "SEC_G_Q05_oth"
+			gen str244 _rtxt = text
+			rename code _rcode
+			keep _rtxt _rcode
+			duplicates drop _rtxt, force
+			save `_rc_map'
+		restore
+		gen str244 _rtxt = strtrim(ustrlower(SEC_G_Q05_oth))
+		merge m:1 _rtxt using `_rc_map', keep(1 3) nogen
+		replace SEC_G_Q05 = _rcode if _rcode < . & _rtxt != ""
+		drop _rtxt _rcode
 	}
 	lab define SEC_G_Q05 1 "3-Stones/Open fire stove" 2 "Open Fire with a Stand" 3 "Elephant cook stove" ///
 		4 "Portable Rocket Wood Stove" 5 "Mbaula stove" 6 "Indoor wood stove" 7 "Tso-Tso Stove" ///

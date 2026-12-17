@@ -976,14 +976,7 @@ class MTFMasterBuilder:
         if "SEC_G_Q05_oth" in stoves.columns:
             # Apply dynamic Excel recodes if available
             stoves = self._apply_excel_recodes(stoves, "SEC_G_Q05", "SEC_G_Q05_oth")
-            stoves.loc[stoves["SEC_G_Q05_oth"].astype(str).str.lower().str.strip().isin([
-                "fogareiro", "fugão a carvão", "fogareiro com carvão", "figareiro",
-                "fogão de carvão", "fogadeiro", "construído com pesas de ferro para cozinhar", "fogadero"
-            ]), "SEC_G_Q05"] = 2
-            stoves.loc[stoves["SEC_G_Q05_oth"].isin(["Fire wood", "Wood", "open fire on the ground"]), "SEC_G_Q05"] = 1
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "four plate stove", "SEC_G_Q05"] = 19
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "Gas-Eletric stove", "SEC_G_Q05"] = 23
-            stoves.loc[stoves["SEC_G_Q05_oth"] == "Traditional stove", "SEC_G_Q05"] = 22
+            # (country-specific other-specify text rules live in the calibration workbook only)
 
         if "SEC_G_Q05" in stoves.columns:
             stoves.loc[stoves["SEC_G_Q05"].isin([555, 96]), "SEC_G_Q05"] = np.nan
@@ -1177,14 +1170,7 @@ class MTFMasterBuilder:
                 stoves = stoves[~stoves["SEC_G_Q03"].isin(["Does not cook", "microwave oven"])]
             
             if "SEC_G_Q05_oth" in stoves.columns:
-                stoves.loc[stoves["SEC_G_Q05_oth"].astype(str).str.lower().str.strip().isin([
-                    "fogareiro", "fugão a carvão", "fogareiro com carvão", "figareiro",
-                    "fogão de carvão", "fogadeiro", "construído com pesas de ferro para cozinhar", "fogadero"
-                ]), "SEC_G_Q05"] = 2
-                stoves.loc[stoves["SEC_G_Q05_oth"].isin(["Fire wood", "Wood", "open fire on the ground"]), "SEC_G_Q05"] = 1
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "four plate stove", "SEC_G_Q05"] = 19
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "Gas-Eletric stove", "SEC_G_Q05"] = 23
-                stoves.loc[stoves["SEC_G_Q05_oth"] == "Traditional stove", "SEC_G_Q05"] = 22
+                stoves = self._apply_excel_recodes(stoves, "SEC_G_Q05", "SEC_G_Q05_oth")
 
             if "SEC_G_Q05" in stoves.columns:
                 stoves.loc[stoves["SEC_G_Q05"].isin([555, 96]), "SEC_G_Q05"] = np.nan
