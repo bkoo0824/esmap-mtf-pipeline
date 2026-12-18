@@ -244,7 +244,7 @@ def chart_elec_tiers():
     data.index = [f"T{t}" for t in range(6)]
     data = data.T      # rows = locations, cols = tiers
 
-    fig, ax = plt.subplots(figsize=(10, 4))
+    fig, ax = plt.subplots(figsize=(10.5, 4.4))
     left = np.zeros(len(data))
     for t in range(6):
         col = f"T{t}"
@@ -263,9 +263,13 @@ def chart_elec_tiers():
     ax.set_xlabel("Share of Households (%)", fontsize=10)
     ax.set_title("Electricity Tier Distribution — National, Urban, Rural",
                  fontsize=12, fontweight="bold", color=WB_NAVY, pad=10)
-    ax.legend(loc="lower right", ncol=6, fontsize=8, framealpha=0.7)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=6, fontsize=8, frameon=False)
     ax.set_yticks(range(len(data)))
     ax.set_yticklabels(["National", "Urban", "Rural"], fontsize=10)
+    # Right-hand annotation: share of households at Tier 1 or above (segments under 3% are not labelled inside the bars)
+    for i, (_, row) in enumerate(data.iterrows()):
+        t1 = float(sum(row[f"T{t}"] for t in range(1, 6)))
+        ax.text(101.5, i, f"Tier 1+: {t1:.1f}%", va="center", ha="left", fontsize=9, color=WB_NAVY, fontweight="bold", clip_on=False)
     ax.axvline(x=100, color=WB_GREY, linewidth=0.5)
     ax.spines[["top","right","left"]].set_visible(False)
     ax.tick_params(left=False)

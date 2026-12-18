@@ -283,7 +283,11 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
                     lab = pd.io.stata.StataReader(str(adm)).variable_labels().get(pv, "")
                 except Exception:
                     lab = ""
-                A("OK", "psu_var", f"{pv} ('{lab}'): {d[pv].nunique()} PSUs. Confirm this is the enumeration-area code.")
+                _raw_n = d[pv].nunique(); _s = d[pv].astype("string").str.strip(); _n = _raw_n
+                if _s.dropna().str.fullmatch(r"\d+").all():
+                    _n = int(_s.str.zfill(int(_s.str.len().max())).nunique())
+                _note = f" (raw {_raw_n}; codes differing only by leading zeros are merged)" if _n != _raw_n else ""
+                A("OK", "psu_var", f"{pv} ('{lab}'): {_n} PSUs{_note}. Confirm this is the enumeration-area code.")
             if "SEC_A_Q01" not in d.columns:
                 A("WARN", "admin_info", "region variable SEC_A_Q01 not found: regional tables will be unavailable")
         except Exception as exc:
@@ -503,7 +507,37 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
     if rc != 0:
         print(f"✗ visualize.py failed (exit {rc})"); return rc
     extra = ctx.out_dir / "report_config_tokens.json"
-    extra.write_text(json.dumps({"{{SURVEY_YEAR}}": ctx.cfg.get("survey_year"), "{{CURRENCY_CODE}}": ctx.cfg.get("currency")}, indent=2), encoding="utf-8")
+    extra_tokens = {"{{SURVEY_YEAR}}": ctx.cfg.get("survey_year"), "{{CURRENCY_CODE}}": ctx.cfg.get("currency")}
+    for _k, _t in (("admin1_unit_label", "{{ADMIN1_UNIT_LABEL}}"), ("admin1_unit_label_plural", "{{ADMIN1_UNIT_LABEL_PLURAL}}")):
+        if ctx.cfg.get(_k):
+            extra_tokens[_t] = ctx.cfg[_k]
+    # Tokens for analyses beyond the base engine (computed from the Python master only; no external values)
+    try:
+        import pandas as _pd
+        import mtf_extras
+        _master = ctx.py_master_dta if hasattr(ctx, "py_master_dta") else (ctx.dir / "Data" / "py_master" / ctx.cfg["master_dta"])
+        if Path(_master).exists():
+            _df = _pd.read_stata(_master, convert_categoricals=False).copy()
+            extra_tokens.update(mtf_extras.build_tokens(_df, float(ctx.cfg.get("usd_rate", 0)) or float("nan"), ctx.cfg.get("currency", "")))
+            extra_tokens.update(mtf_extras.binding_tokens(_df))
+            extra_tokens.update(mtf_extras.cooking_tokens(_df))
+            extra_tokens.update(mtf_extras.gender_tokens(_df))
+            extra_tokens.update(mtf_extras.county_annex_tokens(_df, ctx.cfg.get("admin1_labels")))
+            try:
+                extra_tokens.update(mtf_extras.stove_table_tokens(_df, ctx.workbook))
+            except Exception as _se:
+                print(f"  [!] stove table skipped: {_se}")
+            try:
+                extra_tokens.update(mtf_extras.tariff_tokens(_df, ctx.workbook, ctx.iso3, float(ctx.cfg.get("usd_rate", 0)) or float("nan")))
+            except Exception as _te:
+                print(f"  [!] tariff tokens skipped: {_te}")
+            extra_tokens.update(mtf_extras.sampling_tokens(_df, ctx.dir / "config" / "report_text"))
+            print(f"  extras: {len(extra_tokens)} tokens computed from {Path(_master).name}")
+        else:
+            print(f"  [!] extras skipped: {_master} not found (run `build`)")
+    except Exception as _e:  # never silent
+        print(f"  [!] extras failed: {_e}")
+    extra.write_text(json.dumps(extra_tokens, indent=2), encoding="utf-8")
     rc = subprocess.run([py, str(SUITE / "inject_report.py"), "--base-dir", str(ctx.dir), "--country", ctx.country,
                          "--json", str(json_p), "--template", str(template), "--no-companion", "--extra-json", str(extra)] + (["--strict"] if strict else []),
                         cwd=ctx.dir, env=_env()).returncode
