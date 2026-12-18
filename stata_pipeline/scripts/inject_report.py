@@ -309,7 +309,7 @@ def load_values(
         clean_key = k.strip("{} ")
         placeholder = f"{{{{{clean_key}}}}}"
         # Format numbers: integer for year/counts, 1 decimal place for percentages/rates
-        if clean_key in {"SURVEY_YEAR", "ADMIN1_COUNT", "STRATA_COUNT", "SAMPLE_SIZE"}:
+        if clean_key in {"SURVEY_YEAR", "ADMIN1_COUNT", "STRATA_COUNT", "SAMPLE_SIZE", "GRID_EXP_N", "APPLIANCE_N", "REG_N", "BINDING_N", "PSU_COUNT", "CLEAN_OWNER_N", "STACK_AMONG_OWNERS_N", "ADMIN1_RELIABLE_N", "ADMIN1_TOTAL_N"}:
             try:
                 values[placeholder] = str(int(round(float(v))))
                 continue
@@ -579,6 +579,9 @@ def inject_markdown(
             replaced += 1
             if placeholder in chart_keys:
                 charts_replaced += 1
+
+    # Template-maintenance comments (placeholder inventory, coordinator notes) never belong in the delivered report
+    text = re.sub(r"<!--.*?-->[ \t]*\n?", "", text, flags=re.S)
 
     # Report remaining unfilled placeholders and clean them safely
     template_tokens = sorted(set(re.findall(r"\{\{[A-Z0-9_]+\}\}", template_path.read_text(encoding="utf-8"))))
@@ -924,6 +927,18 @@ def inject_docx_from_markdown(
             i += 1
             continue
 
+        if line.startswith('##### '):
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(8)
+            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.keep_with_next = True
+            run = p.add_run(line[6:].strip())
+            run.bold = True
+            run.font.size = Pt(10.5)
+            run.font.color.rgb = COLOR_CHARCOAL
+            i += 1
+            continue
+
         if line.startswith('#### '):
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(10)
@@ -985,11 +1000,31 @@ def inject_docx_from_markdown(
                         p = cell.paragraphs[0]
                         p.paragraph_format.space_before = Pt(0)
                         p.paragraph_format.space_after = Pt(0)
-                        if re.match(r'^-?\d+(\.\d+)?%?$', val) or val in ['—', '-', 'N/A']:
+                        if re.match(r'^-?\d+(\.\d+)?%?$', val) or val in ['—', '-', 'N/A'] or (c_idx > 0 and len(val) <= 24 and re.search(r'\d', val) and not re.search(r'[A-Za-z]{4,}', val)):
                             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                         else:
                             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                         _add_formatted_runs(p, val, base_color=COLOR_CHARCOAL, base_size=Pt(9.0))
+
+                # Column widths: wider first (label) column so labels do not wrap mid-word
+                try:
+                    _nc = len(header_cells)
+                    if _nc >= 3:
+                        tbl.autofit = False
+                        _lens = []
+                        for _ci in range(_nc):
+                            _txt = [header_cells[_ci]] + [r_[_ci] for r_ in data_rows]
+                            _words = max((len(w_) for t_ in _txt for w_ in t_.split()), default=6)   # longest unbreakable word
+                            _lens.append(min(max(max(len(t_) for t_ in _txt) * 0.6, _words * 1.2, 6), 34))
+                        _tot = sum(_lens)
+                        _w = [6.5 * l_ / _tot for l_ in _lens]
+                        for _ci, _col in enumerate(tbl.columns):
+                            _col.width = Inches(_w[_ci])
+                        for _row in tbl.rows:
+                            for _ci, _cell in enumerate(_row.cells):
+                                _cell.width = Inches(_w[_ci])
+                except Exception:
+                    pass
 
                 sp = doc.add_paragraph()
                 sp.paragraph_format.space_before = Pt(0)

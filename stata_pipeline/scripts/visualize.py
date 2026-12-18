@@ -244,7 +244,7 @@ def chart_elec_tiers():
     data.index = [f"T{t}" for t in range(6)]
     data = data.T      # rows = locations, cols = tiers
 
-    fig, ax = plt.subplots(figsize=(10, 4))
+    fig, ax = plt.subplots(figsize=(10.5, 4.4))
     left = np.zeros(len(data))
     for t in range(6):
         col = f"T{t}"
@@ -263,9 +263,13 @@ def chart_elec_tiers():
     ax.set_xlabel("Share of Households (%)", fontsize=10)
     ax.set_title("Electricity Tier Distribution — National, Urban, Rural",
                  fontsize=12, fontweight="bold", color=WB_NAVY, pad=10)
-    ax.legend(loc="lower right", ncol=6, fontsize=8, framealpha=0.7)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=6, fontsize=8, frameon=False)
     ax.set_yticks(range(len(data)))
     ax.set_yticklabels(["National", "Urban", "Rural"], fontsize=10)
+    # Right-hand annotation: share of households at Tier 1 or above (segments under 3% are not labelled inside the bars)
+    for i, (_, row) in enumerate(data.iterrows()):
+        t1 = float(sum(row[f"T{t}"] for t in range(1, 6)))
+        ax.text(101.5, i, f"Tier 1+: {t1:.1f}%", va="center", ha="left", fontsize=9, color=WB_NAVY, fontweight="bold", clip_on=False)
     ax.axvline(x=100, color=WB_GREY, linewidth=0.5)
     ax.spines[["top","right","left"]].set_visible(False)
     ax.tick_params(left=False)
@@ -1238,9 +1242,21 @@ def chart_cookstove_time_use():
         try: return float(v)
         except: return default
 
-    stoves = ["3-Stone / Open Fire", "Traditional Charcoal /\nMetal Brazier", "Improved Biomass\nCookstove (ICS)", "LPG Gas Stove"]
-    hours  = [g("HR_3STONE_NAT"), g("HR_TRAD_NAT"), g("HR_ICS_NAT"), g("HR_LPG_NAT")]
-    colors = ["#C0392B", "#E67E22", "#F39C12", "#27AE60"]
+    import math
+    _cands = [("Open fire (3-stone)", "HR_3STONE_NAT", "#C0392B"),
+              ("Traditional", "HR_TRAD_NAT", "#E67E22"),
+              ("Improved biomass (ICS)", "HR_ICS_NAT", "#F39C12"),
+              ("Clean gas (LPG)", "HR_LPG_NAT", "#27AE60"),
+              ("Clean electric", "HR_ELEC_NAT", "#2E86C1")]
+    # Only stove groups that have a value in the results: a missing value is never drawn as zero.
+    _rows = [(n, g(k, float("nan")), c) for n, k, c in _cands]
+    _rows = [r for r in _rows if isinstance(r[1], float) and math.isfinite(r[1])]
+    if not _rows:
+        print("  ℹ  chart_cookstove_time_use skipped: no HR_*_NAT cooking-time results in the report values (see Table 3.2 from the Python master).")
+        return
+    stoves = [r[0] for r in _rows]
+    hours = [r[1] for r in _rows]
+    colors = [r[2] for r in _rows]
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8), dpi=150)
     bars = ax.bar(stoves, hours, color=colors, width=0.48, edgecolor="#2C3E50", linewidth=1.1)
@@ -1251,7 +1267,7 @@ def chart_cookstove_time_use():
 
     ax.set_ylabel("Average Weekly Cooking Hours", fontsize=10, fontweight="bold")
     ax.set_ylim(0, max(hours) * 1.25)
-    ax.set_title("Cookstove Time-Use: Average Weekly Cooking Hours by Stove Type\n(Highlighting Time Savings from Clean Cooking Transition)",
+    ax.set_title("Average Weekly Cooking Hours by Stove Type",
                  fontsize=12, fontweight="bold", color=WB_NAVY, pad=15)
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", alpha=0.3, linestyle="--")

@@ -34,3 +34,8 @@ One working copy per country: `WBG_DEV/DATA/<Country>/`. Run code from the repo 
 - Python track cannot yet produce about 25 report values (SHARE_*, WTP price splits, stacking, HR_*, SOLAR_PRIMARY_*) or 10 of 19 charts; they appear as n/a, not as invented numbers.
 - The unified workbook has no education / stove-fuel sheets, so country harmonization still lives in `00_country_harmonization.do`.
 - Stata changes in this round have not been executed (no Stata licence in the build environment).
+
+## Repo & Template Rules
+
+- **CI mirror pairs**: Whenever `interactive_suite/visualize.py`, `interactive_suite/inject_report.py`, or `interactive_suite/MTF_Report_Template.md` changes, copy the updated file to `stata_pipeline/scripts/visualize.py`, `stata_pipeline/scripts/inject_report.py`, and `stata_pipeline/MTF_Report_Template.md` before committing (CI enforces exact parity).
+- **Report structure consistency**: Country reports target policymakers (no separate policy brief) and preserve the Guinea-Bissau chapter/table structure. Put country-specific narrative blocks in `config/report_text/*.md` (e.g. `sampling_summary.md`, `sampling_annex.md`); when data for a table/section is absent, render an explicit `n/a` or notice rather than dropping the section silently.
