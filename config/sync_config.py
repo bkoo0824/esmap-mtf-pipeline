@@ -155,6 +155,7 @@ def sync_config(config_yaml_path=None, output_do_path=None, calibration_path=Non
         f'global master_dta       "{cfg["master_dta"]}"',
         f'global currency         "{cfg["currency"]}"',
         f'global psu_var          "{cfg["psu_var"]}"',
+        f'global credit_no_access_codes "{" ".join(str(int(float(x))) for x in (cfg.get("credit_no_access_codes") or []))}"',
         "",
         "* Electricity tariff (local currency / kWh) from the calibration workbook, National_Tariff_Benchmark",
         f'global tariff_per_kwh   {tariff["tariff"]}',

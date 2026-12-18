@@ -360,9 +360,8 @@ def gender_tokens(df, head_col="hh_head_gender"):
         return t
     d = df.copy()
     d["_elec"] = (d["elc_aggr_tier"] >= 1) * 1.0
-    src = [c for c in d.columns if str(c).startswith("SEC_B_Q16__") and not str(c).endswith("__111")]
-    if src:
-        d["_credit"] = (d[src] == 1).any(axis=1) * 1.0
+    if "credit_access" in d.columns:
+        d["_credit"] = d["credit_access"].astype(float)
     if "loc_urban_rural" in d.columns:
         d["_urban"] = (d["loc_urban_rural"] == 1) * 1.0
     items = {"URBAN": "_urban", "ELEC": "_elec", "CREDIT": "_credit", "WTP_UPFRONT": "wtp_grid_upfront", "WTP_12M": "wtp_grid_12m", "EDUC_NONE": "head_educ_none"}

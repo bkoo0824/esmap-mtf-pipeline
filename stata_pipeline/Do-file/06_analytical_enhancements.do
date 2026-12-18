@@ -532,7 +532,13 @@
 	capture unab b16_list : SEC_B_Q16__*
 	if !_rc {
 		foreach v of local b16_list {
-			capture replace credit_access = 1 if `v' == 1
+			* Codes listed in $credit_no_access_codes (config credit_no_access_codes) are "cannot get credit", not access.
+			* With no codes configured the legacy rule applies (all B16 sources count).
+			local _skip = 0
+			foreach _c of global credit_no_access_codes {
+				if regexm("`v'", "__`_c'$") local _skip = 1
+			}
+			if !`_skip' capture replace credit_access = 1 if `v' == 1
 		}
 	}
 	lab var credit_access "Household has access to loans / credit from formal/informal sources"

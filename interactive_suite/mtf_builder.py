@@ -1312,6 +1312,20 @@ class MTFMasterBuilder:
         else:
             df["cs_fcol_fpre"] = 0.0
 
+        # Credit access (questionnaire B16, multi-select). The "cannot get a loan/credit" option is NOT access;
+        # which code(s) it is comes from config `credit_no_access_codes` (decided from the questionnaire, never assumed).
+        # Without that key the legacy rule applies (sources 1-5 only), so existing countries are unchanged.
+        _b16 = [c for c in df.columns if str(c).startswith("SEC_B_Q16__")]
+        if _b16:
+            _ex = self.config.get("credit_no_access_codes")
+            if _ex is not None:
+                _exs = {str(int(float(x))) for x in (_ex if isinstance(_ex, (list, tuple)) else [_ex])}
+                _src = [c for c in _b16 if str(c).split("__")[-1] not in _exs]
+            else:
+                _src = [c for c in _b16 if str(c).split("__")[-1] in {"1", "2", "3", "4", "5"}]
+            if _src:
+                df["credit_access"] = (df[_src] == 1).any(axis=1).astype(int)
+
         # 1. Main stove mapping
         stype = df["SEC_G_Q05"] if "SEC_G_Q05" in df.columns else pd.Series(np.nan, index=df.index)
         mainstove = pd.Series(np.nan, index=df.index)

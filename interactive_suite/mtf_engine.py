@@ -814,9 +814,8 @@ class MTFEngine:
         if "credit_access" in df.columns:
             c_ser = df["credit_access"].astype(float)
         elif any(str(c).startswith("SEC_B_Q16__") for c in df.columns):
-            # Questionnaire B16: multiple sources of credit; code 111 = "Cannot get a loan/credit".
-            # Credit access = at least one source selected, excluding the 111 "cannot get" option.
-            _src = [c for c in df.columns if str(c).startswith("SEC_B_Q16__") and not str(c).endswith("__111")]
+            # Legacy fallback (no credit_access column in the master): sources 1-5 only; the exclusion code is set in config, never assumed here.
+            _src = [c for c in df.columns if str(c).split("__")[-1] in {"1", "2", "3", "4", "5"} and str(c).startswith("SEC_B_Q16__")]
             c_ser = (df[_src] == 1).any(axis=1).astype(float)
         else:
             c_ser = None
