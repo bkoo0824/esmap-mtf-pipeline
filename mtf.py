@@ -182,7 +182,8 @@ def update_manifest(ctx: Ctx, section: str, data: dict):
 def workbook_info(path: Path, iso3: str) -> dict:
     """Facts about the unified workbook needed by the preflight."""
     import openpyxl
-    info = {"sheets": [], "country": "", "iso3": "", "tariff": None, "stove_rows": 0, "unresolved": 0, "recode_rows": 0}
+    info = {"sheets": [], "country": "", "iso3": "", "tariff": None, "stove_rows": 0,
+            "unresolved": 0, "recode_rows": 0, "code_decisions_total": 0, "code_decisions_pending": 0}
     wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
     info["sheets"] = list(wb.sheetnames)
     if "Instructions_&_Metadata" in wb.sheetnames:
@@ -214,6 +215,18 @@ def workbook_info(path: Path, iso3: str) -> dict:
                 # the suggested code (column J) is what the pipeline applies; an override column is optional
                 if sugg is None:
                     info["unresolved"] += 1
+    if "Code_Decisions" in wb.sheetnames:
+        rows = list(wb["Code_Decisions"].iter_rows(values_only=True))
+        if rows:
+            hdr = [str(h).strip().lower() if h is not None else "" for h in rows[0]]
+            id_col = hdr.index("decision") if "decision" in hdr else None
+            for r in rows[1:]:
+                if not r or all(c is None for c in r):
+                    continue
+                info["code_decisions_total"] += 1
+                dec = str(r[id_col]).strip().lower() if (id_col is not None and id_col < len(r) and r[id_col] is not None) else ""
+                if dec in ("", "pending", "undecided", "tbd"):
+                    info["code_decisions_pending"] += 1
     return info
 
 
@@ -300,6 +313,12 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
                 A("OK", "stove typology", f"{info['stove_rows']} stove codes")
             if info["unresolved"]:
                 A("WARN", "other-specify recodes", f"{info['unresolved']} of {info['recode_rows']} rows have no suggested code (column suggested_target_code); they stay as 'other'")
+            if "Code_Decisions" not in info["sheets"]:
+                A("WARN", "code decisions", "Code_Decisions sheet not found (record 111/555/888 questionnaire classifications)")
+            elif info["code_decisions_pending"]:
+                A("WARN", "code decisions", f"{info['code_decisions_pending']} of {info['code_decisions_total']} rows in Code_Decisions are pending/undecided")
+            else:
+                A("OK", "code decisions", f"{info['code_decisions_total']} decided, 0 pending")
             ctx._wb_info = info
         except Exception as exc:
             A("ERROR", "workbook", f"cannot read {wb.name}: {exc}")
@@ -496,6 +515,79 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
     return 0
 
 
+# ───────────────────────── report lint (template + rendered report) ─────────────────────────
+OTHER_COUNTRY_TERMS = ["Guinea-Bissau", "Bijag", "Namibia", "Nigeria", "Mozambique", "Mali ", "Gambia", "Bissau",
+                       "Instituto Nacional de Estat", "NamPower", "Eletricidade"]
+LEFTOVER_MARKERS = ["COORDINATOR ACTION", "ACTION REQUIRED", "AUTO-GENERATED", "TODO", "TBD", "[PLACEHOLDER"]
+_NUM_PAT = None
+
+
+def _lint_literal_numbers(text: str):
+    """Numbers typed directly in the prose (not produced by a {{TOKEN}}). Returns [(line_no, snippet)]."""
+    import re
+    global _NUM_PAT
+    if _NUM_PAT is None:
+        _NUM_PAT = re.compile(r"(?<![\w.])(?:[<>~≈≥≤]?\s?[US$]*\d[\d,]*\.?\d*\s?(?:%|pp|percentage points|kWh|LRD|USD|US\$|hours?|minutes?|households|million|billion)|\d+\.\d+)(?![\w])")
+    out, in_comment, in_code, allow = [], False, False, False
+    for i, line in enumerate(text.splitlines(), 1):
+        if "lint:end" in line: allow = False; continue
+        if "lint:allow-literals" in line: allow = True; continue
+        if allow: continue
+        if "<!--" in line: in_comment = True
+        if in_comment:
+            if "-->" in line: in_comment = False
+            continue
+        if line.strip().startswith("```"): in_code = not in_code; continue
+        if in_code or line.lstrip().startswith("#") or line.lstrip().startswith("!["): continue
+        t = re.sub(r"\{\{[^}]*\}\}", " ", line)                              # tokens
+        t = re.sub(r"(?i)\b(table|figure|fig\.|box|chapter|section|annex|appendix)\s+[A-Z]?\d+(\.\d+)*[A-Z]?", " ", t)
+        t = re.sub(r"\b(19|20)\d\d\b", " ", t)                                 # years
+        t = re.sub(r"\bTier\s*\d(\s*[-–]\s*\d)?", " ", t)                      # tier labels
+        t = re.sub(r"\b\d+(\.\d+)*\.\s", " ", t)                              # list/section numbers
+        t = re.sub(r"\bSDG\s*\d+(\.\d+)*", " ", t)
+        for m in _NUM_PAT.finditer(t):
+            out.append((i, m.group(0).strip() + "  |  " + line.strip()[:110]))
+    return out
+
+
+def cmd_lint_report(ctx: Ctx, target: str = "template", extra_terms=None) -> int:
+    """Refuse templates/reports that carry typed-in numbers, other-country text, or unfilled placeholders."""
+    import re
+    ctx.load_cfg()
+    paths = {"template": SUITE / "MTF_Report_Template.md", "report": ctx.out_dir / f"MTF_{ctx.country}_Report.md"}
+    p = paths[target]
+    if not p.exists():
+        print(f"✗ {p} not found"); return 1
+    text = p.read_text(encoding="utf-8")
+    own = ctx.country.lower()
+    terms = [t for t in OTHER_COUNTRY_TERMS if own not in t.lower()] + list(extra_terms or []) + list(ctx.cfg.get("lint_forbidden_terms", []) or [])
+    errs, warns = [], []
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S) if target == "template" else text
+    for i, line in enumerate(text.splitlines(), 1):
+        for t in terms:
+            if t.lower() in line.lower(): errs.append((i, f"other-country/forbidden text '{t}'"))
+        for m in LEFTOVER_MARKERS:
+            if m in line and not (target == "template" and line.strip().startswith(("<!--", "-->", "{{")) and False):
+                errs.append((i, f"leftover marker '{m}'"))
+    if target == "report":
+        _nc = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+        for i, line in enumerate(_nc.splitlines(), 1):
+            for tok in re.findall(r"\{\{[^}]*\}\}", line): errs.append((i, f"unfilled placeholder {tok}"))
+            if re.search(r"\bnan\b|\binf\b|None%|\bN/A%", line): errs.append((i, "nan/inf/None value in text"))
+    else:
+        for i, snip in _lint_literal_numbers(text): errs.append((i, f"typed-in number: {snip}"))
+    seen = set(); 
+    print(f"lint-report ({target}): {p.name}")
+    for ln, msg in errs:
+        if (ln, msg) in seen: continue
+        seen.add((ln, msg)); print(f"  line {ln}: {msg}")
+    print(f"{'✗' if errs else '✓'} {len(seen)} issue(s)")
+    (ctx.out_dir / f"lint_{target}.csv").parent.mkdir(parents=True, exist_ok=True)
+    with open(ctx.out_dir / f"lint_{target}.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f); w.writerow(["line", "issue"]); [w.writerow(r) for r in sorted(seen)]
+    return 1 if errs else 0
+
+
 def cmd_run(ctx: Ctx, source: str, strict: bool, require_approval: bool) -> int:
     steps = [("check", lambda: cmd_check(ctx, require_approval)), ("build", lambda: cmd_build(ctx, require_approval)),
              ("indicators", lambda: cmd_indicators(ctx))]
@@ -524,6 +616,7 @@ def main():
     p = sub.add_parser("parity"); p.add_argument("--tolerance", type=float, default=TOL)
     r = sub.add_parser("report"); r.add_argument("--source", choices=["python", "stata"], required=True)
     r.add_argument("--strict", action="store_true"); r.add_argument("--require-approval", action="store_true")
+    lr = sub.add_parser("lint-report"); lr.add_argument("--target", choices=["template", "report"], default="template")
     u = sub.add_parser("run"); u.add_argument("--source", choices=["python", "stata"], default="python")
     u.add_argument("--strict", action="store_true"); u.add_argument("--require-approval", action="store_true")
     args = ap.parse_args()
@@ -543,6 +636,8 @@ def main():
         rc = cmd_parity(ctx, args.tolerance)
     elif args.cmd == "report":
         rc = cmd_report(ctx, args.source, args.strict, args.require_approval)
+    elif args.cmd == "lint-report":
+        rc = cmd_lint_report(ctx, args.target)
     else:
         rc = cmd_run(ctx, args.source, args.strict, args.require_approval)
     sys.exit(rc)

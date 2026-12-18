@@ -854,6 +854,7 @@ Sustaining national electrification momentum requires modernizing institutional 
 
 ## TECHNICAL ANNEXES
 
+<!-- lint:allow-literals: MTF framework definitions (published reference thresholds) -->
 ### Annex 1: Multi-Tier Framework Reference Matrices
 
 #### Table A1.1: Multi-Tier Framework for Measuring Access to Electricity
@@ -883,6 +884,7 @@ Sustaining national electrification momentum requires modernizing institutional 
 
 ---
 
+<!-- lint:end -->
 ### Annex 2: Survey Sampling Methodology & Primary Sampling Units
 
 The {{SURVEY_YEAR}} MTF Household Survey in {{COUNTRY_NAME}} utilized a two-stage stratified cluster sampling design engineered to provide representative estimates for the national population as well as urban and rural domains across all `{{ADMIN1_COUNT}}` administrative `{{ADMIN1_UNIT_LABEL_PLURAL}}`.
@@ -939,6 +941,7 @@ The following publication-grade charts summarize the complete empirical diagnost
 
 ---
 
+<!-- lint:allow-literals: ISO/IWA cookstove performance standards (published reference values) -->
 ### Annex 4: Standard Cookstove Typology, Efficiency Standards, and ISO Performance Targets
 
 The International Organization for Standardization (ISO) established technical standard ISO 19867-1 and Voluntary Performance Targets (VPT) for cookstoves, classifying cooking technologies across six tiers (Tier 0 to Tier 5) based on laboratory and field testing:
@@ -950,6 +953,7 @@ The International Organization for Standardization (ISO) established technical s
 
 ---
 
+<!-- lint:end -->
 ### REFERENCES & CORE PUBLICATIONS
 
 * **Bhatia, Mikul, and Nicolina Angelou.** 2015. *Beyond Connections: Energy Access Redefined.* ESMAP Technical Report 008/15. Washington, DC: World Bank Group.
