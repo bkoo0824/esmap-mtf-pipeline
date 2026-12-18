@@ -1332,6 +1332,16 @@ class MTFMasterBuilder:
             mainstove.loc[stype.isin([15])] = 7.0
             mainstove.loc[stype.isin([16])] = 8.0
         mainstove.loc[stype == 555] = 555.0
+        # Workbook-driven main stove group (Cookstove_Typology.stove_group), same numbering as the Stata stove_group_map.
+        # Replaces the legacy hard-coded code lists above whenever the approved Calibration provides a typology.
+        _gnum_ms = {"open_fire": 1, "traditional": 2, "ics": 3, "clean_gas": 4, "clean_electric": 5, "clean_solar": 6}
+        _ms_map = {c: _gnum_ms[str(i.get("stove_group", "")).strip().lower()] for c, i in (getattr(self, "cookstove_typology", None) or {}).items()
+                   if str(i.get("stove_group", "")).strip().lower() in _gnum_ms}
+        if _ms_map:
+            _st = pd.to_numeric(stype, errors="coerce")
+            mainstove = _st.map(_ms_map).astype(float)
+            mainstove.loc[_st == 555] = 555.0
+
 
         # Correct misclassified gas stoves per Kat's code
         if "SEC_G_Q16__15" in df.columns:
@@ -1447,6 +1457,11 @@ class MTFMasterBuilder:
             cs_efcy.loc[mainstove.isin([8]) & cs_efcy.isna()] = 3.0
             cs_efcy.loc[mainstove.isin([4, 7]) & cs_efcy.isna()] = 4.0
             cs_efcy.loc[mainstove.isin([5, 6]) & cs_efcy.isna()] = 5.0
+        # Workbook-driven efficiency tier (Cookstove_Typology.efficiency_tier), as the Stata stove_efcy_map
+        _ef_map = {c: float(i["efficiency_tier"]) for c, i in (getattr(self, "cookstove_typology", None) or {}).items()
+                   if pd.notna(i.get("efficiency_tier"))}
+        if _ef_map:
+            cs_efcy = pd.to_numeric(stype, errors="coerce").map(_ef_map).astype(float)
         df["cs_efcy_tier"] = cs_efcy
 
         # Convenience Tier
