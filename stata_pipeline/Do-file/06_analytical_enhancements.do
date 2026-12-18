@@ -543,6 +543,17 @@
 	}
 	lab var credit_access "Household has access to loans / credit from formal/informal sources"
 
+	* Credit from formal institutions: codes in $credit_formal_codes (config credit_formal_codes, set from the questionnaire B16 labels).
+	capture drop credit_formal
+	if "$credit_formal_codes" != "" {
+		gen byte credit_formal = 0
+		foreach _c of global credit_formal_codes {
+			capture confirm variable SEC_B_Q16__`_c'
+			if !_rc quietly replace credit_formal = 1 if SEC_B_Q16__`_c' == 1
+		}
+		lab var credit_formal "Household has access to loans / credit from formal institutions"
+	}
+
 	gen byte head_educ_none = (hh_head_educ == 0) if hh_head_educ < .
 	gen byte head_educ_prim = (hh_head_educ == 1) if hh_head_educ < .
 	gen byte head_educ_sec  = (hh_head_educ == 2) if hh_head_educ < .

@@ -122,8 +122,8 @@ All placeholders are replaced dynamically during calibration and report injectio
 {{HEAD_AGE_MHH}}               : Average age of male household heads (years) [JSON: HEAD_AGE_MHH]
 {{HEAD_MARITAL_WIDOW_FHH}}     : Widowed rate among female household heads (%) [JSON: HEAD_MARITAL_WIDOW_FHH]
 {{HEAD_MARITAL_WIDOW_MHH}}     : Widowed rate among male household heads (%) [JSON: HEAD_MARITAL_WIDOW_MHH]
-{{CREDIT_ACCESS_FHH}}          : Formal credit access rate among female heads (%) [JSON: CREDIT_ACCESS_FHH]
-{{CREDIT_ACCESS_MHH}}          : Formal credit access rate among male heads (%) [JSON: CREDIT_ACCESS_MHH]
+{{CREDIT_ACCESS_FHH}}          : Credit access from any source (formal or informal) among female heads (%) [JSON: CREDIT_ACCESS_FHH]
+{{CREDIT_ACCESS_MHH}}          : Credit access from any source (formal or informal) among male heads (%) [JSON: CREDIT_ACCESS_MHH]
 {{WTP_GRID_UPFRONT_FHH}}       : Upfront grid connection WTP among female-headed HHs (%) [JSON: WTP_GRID_UPFRONT_FHH]
 {{WTP_GRID_UPFRONT_MHH}}       : Upfront grid connection WTP among male-headed HHs (%) [JSON: WTP_GRID_UPFRONT_MHH]
 {{WTP_GRID_12M_FHH}}           : 12-month installment grid WTP among female-headed HHs (%) [JSON: WTP_GRID_12M_FHH]
@@ -334,7 +334,7 @@ Household connection demand is highly responsive to financing terms. Upfront wil
 
 In clean cooking, `{{STOVE_3STONE_N}}%` of households cook mainly on open (three-stone) fires and `{{STOVE_TRAD_N}}%` on traditional stoves; together `{{THREESTONE_NAT}}%` rely on these non-improved options. Modern clean cooking services (MECS Tiers 4–5, comprising LPG and electricity) reach `{{CLEAN_STOVE_NAT}}%` of households (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural), and electric cooking is used by `{{STOVE_ELEC_N}}%`; shares this small rest on few households and should be read with caution.
 
-Fuel gathering places a time burden on women. While adult women average `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for men), equivalent to `{{WOMEN_FUEL_WORKDAYS}}` eight-hour working days per woman per year. Access to credit is `{{CREDIT_ACCESS_FHH}}%` for female-headed households and `{{CREDIT_ACCESS_MHH}}%` for male-headed households.
+Fuel gathering places a time burden on women. While adult women average `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for men), equivalent to `{{WOMEN_FUEL_WORKDAYS}}` eight-hour working days per woman per year. Access to credit from any source is `{{CREDIT_ACCESS_FHH}}%` for female-headed households and `{{CREDIT_ACCESS_MHH}}%` for male-headed households; from formal financial institutions it is `{{CREDIT_FORMAL_FHH}}%` and `{{CREDIT_FORMAL_MHH}}%`.
 
 ---
 
@@ -723,7 +723,7 @@ Survey microdata confirm that electric cooking currently represents an aspiratio
 
 In {{COUNTRY_NAME}}, `{{MHH_SHARE}}%` of households are headed by men (MHH) and `{{FHH_SHARE}}%` are headed by women (FHH). Survey indicators disaggregated by gender of household head provide insight into comparative demographic profiles, educational attainment, credit access, and energy uptake.
 
-Female household heads average `{{HEAD_AGE_FHH}}` years of age, compared to `{{HEAD_AGE_MHH}}` years for male household heads. Regarding marital status, `{{HEAD_MARITAL_WIDOW_FHH}}%` of female heads and `{{HEAD_MARITAL_WIDOW_MHH}}%` of male heads are widowed, while `{{HEAD_MARITAL_MARRIED_FHH}}%` of female heads and `{{HEAD_MARITAL_MARRIED_MHH}}%` of male heads are married or cohabiting. Educational attainment distributions indicate that `{{HEAD_EDUC_NONE_FHH}}%` of female heads and `{{HEAD_EDUC_NONE_MHH}}%` of male heads report no formal schooling; primary education completion is `{{HEAD_EDUC_PRIM_FHH}}%` for female heads and `{{HEAD_EDUC_PRIM_MHH}}%` for male heads; secondary completion is `{{HEAD_EDUC_SEC_FHH}}%` for female heads and `{{HEAD_EDUC_SEC_MHH}}%` for male heads; and higher education completion stands at `{{HEAD_EDUC_HIGH_FHH}}%` for female heads and `{{HEAD_EDUC_HIGH_MHH}}%` for male heads. Access to loans or credit from formal financial institutions is reported by `{{CREDIT_ACCESS_FHH}}%` of female heads, compared to `{{CREDIT_ACCESS_MHH}}%` of male heads.
+Female household heads average `{{HEAD_AGE_FHH}}` years of age, compared to `{{HEAD_AGE_MHH}}` years for male household heads. Regarding marital status, `{{HEAD_MARITAL_WIDOW_FHH}}%` of female heads and `{{HEAD_MARITAL_WIDOW_MHH}}%` of male heads are widowed, while `{{HEAD_MARITAL_MARRIED_FHH}}%` of female heads and `{{HEAD_MARITAL_MARRIED_MHH}}%` of male heads are married or cohabiting. Educational attainment distributions indicate that `{{HEAD_EDUC_NONE_FHH}}%` of female heads and `{{HEAD_EDUC_NONE_MHH}}%` of male heads report no formal schooling; primary education completion is `{{HEAD_EDUC_PRIM_FHH}}%` for female heads and `{{HEAD_EDUC_PRIM_MHH}}%` for male heads; secondary completion is `{{HEAD_EDUC_SEC_FHH}}%` for female heads and `{{HEAD_EDUC_SEC_MHH}}%` for male heads; and higher education completion stands at `{{HEAD_EDUC_HIGH_FHH}}%` for female heads and `{{HEAD_EDUC_HIGH_MHH}}%` for male heads. Access to loans or credit from any source (formal or informal) is reported by `{{CREDIT_ACCESS_FHH}}%` of female heads, compared to `{{CREDIT_ACCESS_MHH}}%` of male heads. Access to credit from formal financial institutions (commercial banks, cooperatives, microfinance, rural banks and state loans, as defined in the country calibration) is `{{CREDIT_FORMAL_FHH}}%` for female heads and `{{CREDIT_FORMAL_MHH}}%` for male heads (`n/a` where the country calibration does not define formal sources).
 
 Figure 12 displays comparative demographic profiles, educational attainment, credit access, and electricity access parity across female- and male-headed households.
 
@@ -743,7 +743,8 @@ Table 4.1 presents the complete demographic and socioeconomic profile across hou
 | **Head Completed Primary Education (%)** | `{{HEAD_EDUC_PRIM_MHH}}` | `{{HEAD_EDUC_PRIM_FHH}}` | `{{HEAD_EDUC_PRIM_NAT}}` |
 | **Head Completed Secondary Education (%)** | `{{HEAD_EDUC_SEC_MHH}}` | `{{HEAD_EDUC_SEC_FHH}}` | `{{HEAD_EDUC_SEC_NAT}}` |
 | **Head Completed Higher Education (%)** | `{{HEAD_EDUC_HIGH_MHH}}` | `{{HEAD_EDUC_HIGH_FHH}}` | `{{HEAD_EDUC_HIGH_NAT}}` |
-| **Head Has Access to Loans / Credit (%)** | `{{CREDIT_ACCESS_MHH}}` | `{{CREDIT_ACCESS_FHH}}` | `{{CREDIT_ACCESS_NAT}}` |
+| **Head Has Access to Loans / Credit, Any Source (%)** | `{{CREDIT_ACCESS_MHH}}` | `{{CREDIT_ACCESS_FHH}}` | `{{CREDIT_ACCESS_NAT}}` |
+| **Head Has Access to Credit from Formal Institutions (%)** | `{{CREDIT_FORMAL_MHH}}` | `{{CREDIT_FORMAL_FHH}}` | `{{CREDIT_FORMAL_NAT}}` |
 | **Electricity Access Rate (Tier 1-5, %)** | `{{MHH_ELEC_ACC}}` | `{{FHH_ELEC_ACC}}` | `{{ELEC_ACC_NAT}}` |
 | **WTP Grid Connection Upfront (%)** | `{{WTP_GRID_UPFRONT_MHH}}` | `{{WTP_GRID_UPFRONT_FHH}}` | `{{WTP_GRID_UPFRONT_NAT}}` |
 | **WTP Grid Connection (12-Mo. Plan, %)** | `{{WTP_GRID_12M_MHH}}` | `{{WTP_GRID_12M_FHH}}` | `{{WTP_GRID_12M_NAT}}` |
@@ -756,7 +757,7 @@ Comparisons below test the difference between female- and male-headed households
 
 Electricity access (Tier 1+) is `{{GENDER_ELEC_FHH}}%` for female-headed households and `{{GENDER_ELEC_MHH}}%` for male-headed households: the female-headed rate is `{{GENDER_ELEC_VERDICT}}` the male-headed rate (difference `{{GENDER_ELEC_DIFF}}` percentage points, 95% CI `{{GENDER_ELEC_CI}}`). The share of households living in urban areas is `{{GENDER_URBAN_FHH}}%` among female-headed and `{{GENDER_URBAN_MHH}}%` among male-headed households (difference `{{GENDER_URBAN_DIFF}}` points, CI `{{GENDER_URBAN_CI}}`); the report does not decompose the access difference by location.
 
-Access to credit is `{{GENDER_CREDIT_FHH}}%` for female heads and `{{GENDER_CREDIT_MHH}}%` for male heads (difference `{{GENDER_CREDIT_DIFF}}` points, CI `{{GENDER_CREDIT_CI}}`): female-headed households are `{{GENDER_CREDIT_VERDICT}}` male-headed households. Willingness to pay the grid connection fee upfront is `{{GENDER_WTP_UPFRONT_FHH}}%` for female heads and `{{GENDER_WTP_UPFRONT_MHH}}%` for male heads (female `{{GENDER_WTP_UPFRONT_VERDICT}}` male; CI `{{GENDER_WTP_UPFRONT_CI}}`). With a 12-month installment plan the shares are `{{GENDER_WTP_12M_FHH}}%` and `{{GENDER_WTP_12M_MHH}}%` (female `{{GENDER_WTP_12M_VERDICT}}` male; CI `{{GENDER_WTP_12M_CI}}`).
+Access to credit from any source is `{{GENDER_CREDIT_FHH}}%` for female heads and `{{GENDER_CREDIT_MHH}}%` for male heads (difference `{{GENDER_CREDIT_DIFF}}` points, CI `{{GENDER_CREDIT_CI}}`): female-headed households are `{{GENDER_CREDIT_VERDICT}}` male-headed households. For credit from formal institutions the shares are `{{GENDER_CREDIT_FORMAL_FHH}}%` and `{{GENDER_CREDIT_FORMAL_MHH}}%` (female `{{GENDER_CREDIT_FORMAL_VERDICT}}` male; CI `{{GENDER_CREDIT_FORMAL_CI}}`). Willingness to pay the grid connection fee upfront is `{{GENDER_WTP_UPFRONT_FHH}}%` for female heads and `{{GENDER_WTP_UPFRONT_MHH}}%` for male heads (female `{{GENDER_WTP_UPFRONT_VERDICT}}` male; CI `{{GENDER_WTP_UPFRONT_CI}}`). With a 12-month installment plan the shares are `{{GENDER_WTP_12M_FHH}}%` and `{{GENDER_WTP_12M_MHH}}%` (female `{{GENDER_WTP_12M_VERDICT}}` male; CI `{{GENDER_WTP_12M_CI}}`).
 
 The clearest gap is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads (female `{{GENDER_EDUC_NONE_VERDICT}}` male; difference `{{GENDER_EDUC_NONE_DIFF}}` points, CI `{{GENDER_EDUC_NONE_CI}}`).
 
@@ -784,7 +785,7 @@ Figure 13 illustrates the intra-household time-use burden for meal preparation a
 ### 4.4 Gender-Informed Energy Interventions
 
 Integrating gender considerations into national energy planning requires addressing both access to energy infrastructure and women's economic participation across the energy supply chain. Because women bear the primary responsibility for cooking and fuel gathering while making `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchasing decisions, clean cooking market interventions must be designed in direct consultation with women's cooperatives, community savings associations, and female entrepreneurs. Priorities include:
-1. **Utility-Backed On-Bill Financing:** Introducing 12- to 24-month connection fee installment facilities to overcome the `{{CREDIT_ACCESS_FHH}}%` credit access barrier among female-headed households.
+1. **Utility-Backed On-Bill Financing:** Introducing 12- to 24-month connection fee installment facilities: the share of households willing to connect rises from `{{WTP_GRID_UPFRONT_NAT}}%` when the fee is paid upfront to `{{WTP_GRID_12M_NAT}}%` with a 12-month plan.
 2. **Female Energy Entrepreneurship Networks:** Establishing targeted credit and working capital facilities for women-led distributors of Improved Cookstoves and Solar Home Systems.
 3. **Gender-Targeted Subsidies:** Providing connection vouchers and internal wiring assistance for vulnerable female heads of household.
 
@@ -816,7 +817,7 @@ Open fires and traditional stoves account for `{{THREESTONE_NAT}}%` of household
 {{TBL_FUEL_ROWS}}
 
 ### 6. Gender
-Female-headed households have `{{GENDER_ELEC_VERDICT}}` male-headed households in electricity access (`{{GENDER_ELEC_FHH}}%` vs. `{{GENDER_ELEC_MHH}}%`) and are `{{GENDER_CREDIT_VERDICT}}` them in credit access. The clearest difference is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling, compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads. Women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchase decisions, and adult women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per day collecting fuel. Programs on clean cooking and fuel time reduction should therefore reach women directly; recommendations based on a credit gap are not supported by the data.
+Female-headed households have `{{GENDER_ELEC_VERDICT}}` male-headed households in electricity access (`{{GENDER_ELEC_FHH}}%` vs. `{{GENDER_ELEC_MHH}}%`) and are `{{GENDER_CREDIT_VERDICT}}` them in credit access from any source (from formal institutions: `{{GENDER_CREDIT_FORMAL_VERDICT}}`). The clearest difference is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling, compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads. Women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchase decisions, and adult women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per day collecting fuel. Programs on clean cooking and fuel time reduction should therefore reach women directly; recommendations based on a credit gap are not supported by the data.
 
 ### 7. Data Systems
 Short MTF modules could be integrated into the national statistics office's regular household surveys to monitor tiers over time. Survey microdata can be combined with network and geospatial data to compare grid densification, grid extension, mini-grids and off-grid solar for unserved areas.

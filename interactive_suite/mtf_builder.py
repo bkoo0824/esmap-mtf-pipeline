@@ -1325,6 +1325,14 @@ class MTFMasterBuilder:
                 _src = [c for c in _b16 if str(c).split("__")[-1] in {"1", "2", "3", "4", "5"}]
             if _src:
                 df["credit_access"] = (df[_src] == 1).any(axis=1).astype(int)
+            # Formal sources (banks, cooperatives, microfinance, rural banks, state loans): config `credit_formal_codes`,
+            # decided from the questionnaire B16 option labels. Not computed when the key is absent (never assumed).
+            _fc = self.config.get("credit_formal_codes")
+            if _fc:
+                _fs = {str(int(float(x))) for x in (_fc if isinstance(_fc, (list, tuple)) else [_fc])}
+                _fcols = [c for c in _b16 if str(c).split("__")[-1] in _fs]
+                if _fcols:
+                    df["credit_formal"] = (df[_fcols] == 1).any(axis=1).astype(int)
 
         # 1. Main stove mapping
         stype = df["SEC_G_Q05"] if "SEC_G_Q05" in df.columns else pd.Series(np.nan, index=df.index)

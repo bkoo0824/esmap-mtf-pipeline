@@ -522,6 +522,7 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
             extra_tokens.update(mtf_extras.binding_tokens(_df))
             extra_tokens.update(mtf_extras.cooking_tokens(_df))
             extra_tokens.update(mtf_extras.gender_tokens(_df))
+            extra_tokens.update(mtf_extras.credit_tokens(_df))
             extra_tokens.update(mtf_extras.county_annex_tokens(_df, ctx.cfg.get("admin1_labels")))
             try:
                 extra_tokens.update(mtf_extras.stove_table_tokens(_df, ctx.workbook))

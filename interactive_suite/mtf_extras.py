@@ -353,6 +353,20 @@ def svy_diff(df, y, dom_a, dom_b, w="hh_wt", strata="strata_id", psu="psu_id"):
     return ea - eb, np.sqrt(var), ea
 
 
+def credit_tokens(df, head_col="hh_head_gender"):
+    """Credit from any source vs from formal institutions, national and by head gender. Formal tokens read 'n/a' when the country config
+    does not define credit_formal_codes (no assumption is made)."""
+    t = {}
+    for key, col in (("FORMAL", "credit_formal"),):
+        for suf, dom in (("NAT", None), ("MHH", 1), ("FHH", 2)):
+            tok = f"{{{{CREDIT_{key}_{suf}}}}}"
+            if col not in df.columns or (dom is not None and head_col not in df.columns):
+                t[tok] = "n/a"; continue
+            d = pd.Series(True, index=df.index) if dom is None else (df[head_col] == dom)
+            t[tok] = _f(100 * svy_mean(df, col, dom=d)[0])
+    return t
+
+
 def gender_tokens(df, head_col="hh_head_gender"):
     """Female- vs male-headed comparisons with a data-driven verdict (CI of the difference). Tokens: GENDER_<X>_FHH/MHH/DIFF/VERDICT."""
     t = {}
@@ -362,9 +376,11 @@ def gender_tokens(df, head_col="hh_head_gender"):
     d["_elec"] = (d["elc_aggr_tier"] >= 1) * 1.0
     if "credit_access" in d.columns:
         d["_credit"] = d["credit_access"].astype(float)
+    if "credit_formal" in d.columns:
+        d["_credit_formal"] = d["credit_formal"].astype(float)
     if "loc_urban_rural" in d.columns:
         d["_urban"] = (d["loc_urban_rural"] == 1) * 1.0
-    items = {"URBAN": "_urban", "ELEC": "_elec", "CREDIT": "_credit", "WTP_UPFRONT": "wtp_grid_upfront", "WTP_12M": "wtp_grid_12m", "EDUC_NONE": "head_educ_none"}
+    items = {"URBAN": "_urban", "ELEC": "_elec", "CREDIT": "_credit", "CREDIT_FORMAL": "_credit_formal", "WTP_UPFRONT": "wtp_grid_upfront", "WTP_12M": "wtp_grid_12m", "EDUC_NONE": "head_educ_none"}
     m, f = d[head_col] == 1, d[head_col] == 2
     for key, col in items.items():
         if col not in d.columns:

@@ -78,6 +78,9 @@ raw_modules:
     primary: "section_f_appliance_roster.dta"
     fallbacks: ["appliances.dta", "appliance.dta"]
 
+# Questionnaire B16: formal credit institutions (Commercial/gov bank, Cooperative, MFI, Rural bank, State loan)
+credit_formal_codes: [1, 2, 3, 4, 5]
+
 # Country-Specific Harmonization Settings
 harmonization:
   # Head Education Recoding (SEC_A1_Q8 -> 0:None, 1:Primary, 2:Secondary, 3:Higher)

@@ -14,7 +14,7 @@ One working copy per country: `WBG_DEV/DATA/<Country>/`. Run code from the repo 
 
 ## Sequence
 
-1. Put the raw modules in `Data/`, write `config/country_config.yaml` (check questionnaire `SEC_B_Q16` for any "cannot get credit" code and set `credit_no_access_codes` if present), and complete the workbook (metadata, `Cookstove_Typology`, `Other_Specify_Recodes`, `Code_Decisions` for `111`/`555`/`888`, tariff row).
+1. Put the raw modules in `Data/`, write `config/country_config.yaml` (check questionnaire `SEC_B_Q16` for any "cannot get credit" code and formal credit institution codes, setting `credit_no_access_codes` and `credit_formal_codes` accordingly), and complete the workbook (metadata, `Cookstove_Typology`, `Other_Specify_Recodes`, `Code_Decisions` for `111`/`555`/`888`, tariff row).
 2. `python mtf.py --country-dir <Country> check` - preflight. Errors stop the run; `Output/preflight_report.csv` lists every finding.
 3. `python mtf.py --country-dir <Country> approve --reviewer "<Name>"` - records the workbook hash. If the workbook changes later, `--require-approval` runs fail until it is re-approved.
 4. `python mtf.py --country-dir <Country> globals` - writes `Do-file/00_country_globals.do` from config + workbook (tariff comes from the workbook).
