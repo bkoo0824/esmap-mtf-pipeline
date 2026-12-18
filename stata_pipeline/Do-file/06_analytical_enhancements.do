@@ -637,26 +637,37 @@
 				capture confirm variable interview__key
 				if !_rc clonevar interview__id = interview__key
 			}
-			* Daily cooking minutes: boiling water (Q21) + morning (Q22a) + afternoon (Q22b) + evening (Q22c)
-			gen double daily_mins = cond(SEC_G_Q21 < ., SEC_G_Q21, 0) + ///
-			                        cond(SEC_G_Q22a < ., SEC_G_Q22a, 0) + ///
-			                        cond(SEC_G_Q22b < ., SEC_G_Q22b, 0) + ///
-			                        cond(SEC_G_Q22c < ., SEC_G_Q22c, 0)
-			* Weekly hours = (daily_mins / 60) * days used per week (Q19)
-			gen double weekly_hrs = (daily_mins / 60) * cond(SEC_G_Q19 < ., SEC_G_Q19, 0)
+			* Daily cooking minutes: boiling water (Q21) + morning (Q22a) + afternoon (Q22b) + evening (Q22c).
+			* Negative values are missing-value codes (e.g. -888): they are treated as missing, never summed.
+			foreach _q in SEC_G_Q21 SEC_G_Q22a SEC_G_Q22b SEC_G_Q22c SEC_G_Q19 {
+				quietly replace `_q' = . if `_q' < 0
+			}
+			egen double daily_mins = rowtotal(SEC_G_Q21 SEC_G_Q22a SEC_G_Q22b SEC_G_Q22c), missing
+			* Weekly hours = (daily_mins / 60) * days used per week (Q19); missing if either is missing
+			gen double weekly_hrs = (daily_mins / 60) * SEC_G_Q19
 			
-			* Disaggregate by cookstove type
-			gen double hr_3stone = weekly_hrs if SEC_G_Q05 == 1
-			gen double hr_trad   = weekly_hrs if SEC_G_Q05 == 2
-			gen double hr_ics    = weekly_hrs if SEC_G_Q05 == 3
-			gen double hr_lpg    = weekly_hrs if SEC_G_Q05 == 5
-			gen double hr_elec   = weekly_hrs if SEC_G_Q05 == 7
+			* Stove group from the approved Calibration (Cookstove_Typology via $stove_group_map: 1 open fire, 2 traditional, 3 ICS, 4 clean gas, 5 clean electric)
+			if "$stove_group_map" == "" {
+				display as error "Global stove_group_map is empty: run mtf.py globals (Cookstove_Typology sheet needed)."
+				exit 198
+			}
+			gen byte _grp = .
+			foreach _p of global stove_group_map {
+				tokenize "`_p'", parse(":")
+				quietly replace _grp = `3' if SEC_G_Q05 == `1'
+			}
+			gen double hr_3stone = weekly_hrs if _grp == 1
+			gen double hr_trad   = weekly_hrs if _grp == 2
+			gen double hr_ics    = weekly_hrs if _grp == 3
+			gen double hr_lpg    = weekly_hrs if _grp == 4
+			gen double hr_elec   = weekly_hrs if _grp == 5
 			
-			bys interview__id: egen hr_3stone_hh = total(hr_3stone)
-			bys interview__id: egen hr_trad_hh   = total(hr_trad)
-			bys interview__id: egen hr_ics_hh    = total(hr_ics)
-			bys interview__id: egen hr_lpg_hh    = total(hr_lpg)
-			bys interview__id: egen hr_elec_hh   = total(hr_elec)
+			* One value per household and stove group; missing when the household has no stove (with valid time) in that group
+			foreach _v in 3stone trad ics lpg elec {
+				bys interview__id: egen double hr_`_v'_hh = total(hr_`_v')
+				bys interview__id: egen byte _n_`_v' = count(hr_`_v')
+				quietly replace hr_`_v'_hh = . if _n_`_v' == 0
+			}
 			
 			keep interview__id hr_3stone_hh hr_trad_hh hr_ics_hh hr_lpg_hh hr_elec_hh
 			duplicates drop

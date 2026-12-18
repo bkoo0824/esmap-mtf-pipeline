@@ -168,8 +168,12 @@ class MTFEngine:
         mecs_trans = df["cs_aggr_tier"].isin([2, 3]).astype(float) if "cs_aggr_tier" in df.columns else pd.Series(0.0, index=df.index)
 
         mainstove = df["mainstove"] if "mainstove" in df.columns else pd.Series(np.nan, index=df.index)
-        threestone = mainstove.isin([1, 2]).astype(float)
-        cleanstove = mainstove.isin([4, 5, 6, 7, 8]).astype(float)
+        if "stove_group_num" in df.columns:   # workbook-driven frame: 1 open fire, 2 trad, 3 ics, 4 gas, 5 electric
+            threestone = df["stove_group_num"].isin([1, 2]).astype(float)   # as Stata 07: open fire + traditional
+            cleanstove = df["stove_group_num"].isin([4, 5, 6, 7, 8]).astype(float)
+        else:
+            threestone = mainstove.isin([1, 2]).astype(float)
+            cleanstove = mainstove.isin([4, 5, 6, 7, 8]).astype(float)
 
         # =====================================================================
         # SHEET 1: Electricity_Tiers
@@ -726,7 +730,9 @@ class MTFEngine:
                 stype_col = c_cand
                 break
 
-        if "mainstove" in df.columns:
+        if "stove_group_num" in df.columns:
+            mstove = df["stove_group_num"]   # workbook stove_group frame (same numbering the numeric branch expects)
+        elif "mainstove" in df.columns:
             mstove = df["mainstove"]
             # Handle categorical or numeric
             if isinstance(mstove.dtype, pd.CategoricalDtype) or mstove.dtype == object:
@@ -807,8 +813,11 @@ class MTFEngine:
         # ─── CREDIT ACCESS & MARITAL STATUS BY GENDER ─────────────────────────
         if "credit_access" in df.columns:
             c_ser = df["credit_access"].astype(float)
-        elif "SEC_B_Q16__1" in df.columns:
-            c_ser = ((df["SEC_B_Q16__1"] == 1) | (df.get("SEC_B_Q16__2", 0) == 1) | (df.get("SEC_B_Q16__3", 0) == 1) | (df.get("SEC_B_Q16__4", 0) == 1) | (df.get("SEC_B_Q16__5", 0) == 1)).astype(float)
+        elif any(str(c).startswith("SEC_B_Q16__") for c in df.columns):
+            # Questionnaire B16: multiple sources of credit; code 111 = "Cannot get a loan/credit".
+            # Credit access = at least one source selected, excluding the 111 "cannot get" option.
+            _src = [c for c in df.columns if str(c).startswith("SEC_B_Q16__") and not str(c).endswith("__111")]
+            c_ser = (df[_src] == 1).any(axis=1).astype(float)
         else:
             c_ser = None
 

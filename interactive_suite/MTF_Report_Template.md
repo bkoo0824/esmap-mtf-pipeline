@@ -275,7 +275,7 @@ Special recognition is extended to the thousands of surveyed households across u
 | **IDA** | International Development Association (World Bank) |
 | **IEC** | International Electrotechnical Commission |
 | **IEA** | International Energy Agency |
-| **INE** | National Statistics Institute (Instituto Nacional de Estatística) |
+| **LISGIS** | Liberia Institute of Statistics and Geo-Information Services |
 | **ISO** | International Organization for Standardization |
 | **kWh** | Kilowatt-hour |
 | **LED** | Light-Emitting Diode |
@@ -328,21 +328,21 @@ This diagnostic report presents the comprehensive empirical findings of the **{{
 
 ### Core Diagnostic Highlights
 
-Nationwide, `{{ELEC_ACC_NAT}}%` of households have electricity access at Tier 1 or above (`{{ELEC_ACC_URB}}%` in urban areas vs. `{{ELEC_ACC_RUR}}%` in rural areas), while `{{ELEC_T0_NAT}}%` remain in Tier 0. The national grid serves `{{GRID_ACC_NAT}}%` of households (`{{GRID_ACC_URB}}%` urban vs. `{{GRID_ACC_RUR}}%` rural), and off-grid solar systems serve `{{SOLAR_ACC_NAT}}%` (`{{SOLAR_ACC_URB}}%` urban vs. `{{SOLAR_ACC_RUR}}%` rural). Crucially, in electrified communities where the low-voltage distribution network is already physically present, `{{UNDER_GRID_UNCONNECTED_NAT}}%` of households remain unconnected. Raising the connection uptake rate from the current baseline of `{{GRID_UPTAKE_NAT}}%` to 60.0% would add **27.2 percentage points** to national access at minimal capital cost through last-mile densification.
+Nationwide, `{{ELEC_ACC_NAT}}%` of households have electricity access at Tier 1 or above (`{{ELEC_ACC_URB}}%` in urban areas vs. `{{ELEC_ACC_RUR}}%` in rural areas), while `{{ELEC_T0_NAT}}%` remain in Tier 0. The national grid serves `{{GRID_ACC_NAT}}%` of households (`{{GRID_ACC_URB}}%` urban vs. `{{GRID_ACC_RUR}}%` rural), and off-grid solar systems serve `{{SOLAR_ACC_NAT}}%` (`{{SOLAR_ACC_URB}}%` urban vs. `{{SOLAR_ACC_RUR}}%` rural). Crucially, in electrified communities where the low-voltage distribution network is already physically present, `{{UNDER_GRID_UNCONNECTED_NAT}}%` of households remain unconnected. Raising the connection rate in those communities from the current `{{GRID_UPTAKE_NAT}}%` to 60% would add about `{{DENS_GAIN_60}}` percentage points to national grid access (Table 2.6).
 
 Household connection demand is highly responsive to financing terms. Upfront willingness to pay for a grid connection stands at only `{{WTP_GRID_UPFRONT_NAT}}%`, but surges to `{{WTP_GRID_12M_NAT}}%` when offered a 12-month installment plan and reaches `{{WTP_GRID_WAIVED_NAT}}%` under fee waivers. Among the households declining connection even when connection fees are waived (`{{WTP_GRID_NEVER_NAT}}%`), `{{REFUSE_WIRING_COST_NAT}}%` identify the upfront capital cost of internal household wiring as the primary barrier.
 
-In clean cooking, the national deficit is severe: solid biomass fuels serve over 95% of the population, with `{{THREESTONE_NAT}}%` cooking over three-stone open fires. Modern clean cooking services (MECS Tiers 4–5, comprising LPG and electricity) reach only `{{CLEAN_STOVE_NAT}}%` of households (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural), with electric cooking confined to fewer than 0.2% (`{{STOVE_ELEC_N}}%`).
+In clean cooking, `{{STOVE_3STONE_N}}%` of households cook mainly on open (three-stone) fires and `{{STOVE_TRAD_N}}%` on traditional stoves; together `{{THREESTONE_NAT}}%` rely on these non-improved options. Modern clean cooking services (MECS Tiers 4–5, comprising LPG and electricity) reach `{{CLEAN_STOVE_NAT}}%` of households (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural), and electric cooking is used by `{{STOVE_ELEC_N}}%`; shares this small rest on few households and should be read with caution.
 
-This reliance on traditional biomass imposes an acute intra-household time burden on women. While adult women average `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for men), active fuel-collecting trips average 53.5 minutes, resulting in `{{WOMEN_FUEL_WORKDAYS}}` full 8-hour working days lost per woman each year solely to fuel gathering. In addition, female household heads encounter substantial formal credit constraints (`{{CREDIT_ACCESS_FHH}}%` vs. `{{CREDIT_ACCESS_MHH}}%` for male heads), reinforcing the urgency of flexible utility payment mechanisms.
+Fuel gathering places a time burden on women. While adult women average `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for men), equivalent to `{{WOMEN_FUEL_WORKDAYS}}` eight-hour working days per woman per year. Access to credit is `{{CREDIT_ACCESS_FHH}}%` for female-headed households and `{{CREDIT_ACCESS_MHH}}%` for male-headed households.
 
 ---
 
 ### Strategic Policy Recommendations
 
-To achieve the SDG 7 access targets and maximize socioeconomic returns, national policy and development financing should focus on six core priorities. First, power utilities must prioritize distribution network quality and voltage surge protection to eliminate appliance damage (`{{PCT_VOLTAGE_DAMAGE}}%` of grid consumers) and address evening supply shortfalls (`{{PCT_EVE_SHORTAGE}}%`), which is also an indispensable technical prerequisite for future electric cooking adoption. Second, last-mile grid densification represents the fastest, lowest-cost pathway to expand access; programs should scale on-bill connection installment facilities spread over 12 to 24 months alongside standardized pre-wired 'ready boards' to overcome internal house wiring barriers. Third, for remote populations beyond network reach, off-grid strategies must transition from basic solar lanterns toward quality-certified multi-light Solar Home Systems and climate-resilient mini-grids, supported by PAYGo and RBF financing.
+To achieve the SDG 7 access targets and maximize socioeconomic returns, national policy and development financing should focus on six core priorities. First, power utilities must prioritize distribution network quality and voltage surge protection to eliminate appliance damage (`{{PCT_VOLTAGE_DAMAGE}}%` of grid consumers) and address evening supply shortfalls (`{{PCT_EVE_SHORTAGE}}%`), which is also an indispensable technical prerequisite for future electric cooking adoption. Second, last-mile grid densification in electrified communities offers a large unconnected pool (see Section 2.5); programs should scale on-bill connection installment facilities spread over 12 to 24 months alongside standardized pre-wired 'ready boards' to overcome internal house wiring barriers. Third, for remote populations beyond network reach, off-grid strategies must transition from basic solar lanterns toward quality-certified multi-light Solar Home Systems and climate-resilient mini-grids, supported by PAYGo and RBF financing.
 
-Fourth, utility regulatory frameworks must sustain progressive volumetric lifeline tariffs and flexible digital prepaid metering to prevent post-connection payment distress. Fifth, clean cooking strategy requires a dual-track transition: accelerating the commercial distribution of Improved Cookstoves (ICS) in biomass-dependent rural areas, expanding urban LPG cylinder retail networks, and conducting targeted e-cooking pilots in high-reliability grid zones, accompanied by public education on the health hazards of stove stacking. Finally, gender equity must be mainstreamed by deploying tailored on-bill financing to overcome the `{{CREDIT_ACCESS_FHH}}%` female credit barrier and investing in clean cooking to eliminate female fuel-gathering drudgery.
+Fourth, utility regulatory frameworks must sustain progressive volumetric lifeline tariffs and flexible digital prepaid metering to prevent post-connection payment distress. Fifth, clean cooking strategy requires a dual-track transition: accelerating the commercial distribution of Improved Cookstoves (ICS) in biomass-dependent rural areas, expanding urban LPG cylinder retail networks, and conducting targeted e-cooking pilots in high-reliability grid zones, accompanied by public education on the health hazards of stove stacking. Finally, gender equity should be mainstreamed by investing in clean cooking to reduce the fuel-gathering time that falls mostly on women, and by targeting recommendations at gaps the data shows.
 
 ---
 
@@ -352,8 +352,6 @@ Fourth, utility regulatory frameworks must sustain progressive volumetric lifeli
 
 Modern energy services underpin macroeconomic resilience, agricultural productivity, educational outcomes, public healthcare delivery, and gender equality. In {{COUNTRY_NAME}}, expanding access to reliable and affordable power has been placed at the center of the national development agenda. However, power sector expansion takes place within a challenging physical and macroeconomic environment characterized by geographic dispersal, capital investment deficits, transmission bottlenecks, and currency volatility.
 
-> [!NOTE]
-> **COUNTRY COORDINATOR ACTION REQUIRED:** Review and adapt country-specific macroeconomic figures, institutional mandates (Ministry, Regulator, Utility), generation mix, and historical survey benchmarks before publication.
 
 The governance of {{COUNTRY_NAME}}'s energy sector involves distinct institutional mandates across policy formulation, technical regulation, generation, transmission, and retail distribution. Sector policy is directed by the national Ministry responsible for energy, which establishes electrification roadmaps, renewable energy master plans, and national targets aligned with the United Nations Sustainable Development Goals. Technical and economic regulation is executed by the national energy regulatory authority, which oversees license issuance, tariff methodology determination, grid code enforcement, and service quality benchmarks.
 
@@ -414,17 +412,7 @@ Off-grid solar devices are classified by capacity, service level, and appliance 
 
 ### 1.3 Survey Implementation, Sample Design, and Weighting
 
-The {{SURVEY_YEAR}} MTF Household Survey in {{COUNTRY_NAME}} was executed using a stratified two-stage cluster sampling design engineered to produce statistically robust, nationally representative estimates as well as disaggregated indicators across urban and rural domains. The primary sampling frame was derived from the most recent National Population and Housing Census administered by the National Statistics Agency (INE).
-
-In the first sampling stage, Primary Sampling Units (PSUs)—defined as census Enumeration Areas (EAs)—were selected with Probability Proportional to Size (PPS), where size was measured by the number of residential households recorded in the census frame. Sampling was independently stratified across `{{STRATA_COUNT}}` strata, formed by crossing all `{{ADMIN1_COUNT}}` administrative `{{ADMIN1_UNIT_LABEL_PLURAL}}` with geographic locality (urban vs. rural).
-
-In the second sampling stage, a comprehensive household listing exercise was carried out in each selected EA immediately prior to data collection. A systematic random sample of households was drawn from the updated listing register. Household questionnaires were administered face-to-face by trained field enumerators using Computer-Assisted Personal Interviewing (CAPI) tablets programmed with real-time logical validation checks and spatial georeferencing.
-
-To ensure that survey statistics accurately reflect national population parameters, calibrated sampling weights (`hh_wt`) were calculated. The base design weight for each sampled household is the inverse of its overall inclusion probability, computed as the product of the first-stage EA selection probability and the second-stage household selection probability:
-
-$$w_{ij} = \frac{1}{P_{1i} \times P_{2ij}}$$
-
-Sampling weights were subsequently adjusted for non-response at the EA level and calibrated against census population projections across administrative divisions. All econometric tabulations, tier allocations, and econometric models reported in this study apply these calibrated sampling weights.
+{{SAMPLING_SUMMARY}}
 
 ---
 
@@ -514,7 +502,7 @@ Figure 3 displays the progression of electricity and modern energy cooking acces
 In the Multi-Tier Framework, access to electricity is measured by assessing service quality across seven multi-dimensional attributes. Each attribute is categorized from Tier 0 to Tier 5, with the aggregate tier determined by the lowest tier attained among the attributes.
 
 #### 1. Capacity (Power Output and Appliance Operation)
-The Capacity attribute evaluates whether the electricity supply provides sufficient power to operate appliances desired by households. Grid-connected households are technically provided with high capacity (>2 kW, Tier 5). However, appliance ownership varies widely:
+The Capacity attribute evaluates whether the electricity supply provides sufficient power to operate appliances desired by households. Appliance ownership, which determines the capacity tier a household can use, varies widely:
 * **Very Low-Load Appliances (Tier 1):** `{{IS_VERYLOW_NAT}}%` of households nationwide (`{{IS_VERYLOW_URB}}%` urban vs. `{{IS_VERYLOW_RUR}}%` rural) own Tier 1 appliances, such as mobile phone chargers (`{{HAS_CHARGER_NAT}}%`), radios (`{{HAS_RADIO_NAT}}%`), and electric lighting points (`{{HAS_LIGHTS_NAT}}%`, comprising incandescent, fluorescent tube, CFL, or LED light bulbs).
 * **Low-Load Appliances (Tier 2):** `{{IS_LOW_NAT}}%` own Tier 2 appliances, dominated by flat-screen color televisions (`{{HAS_TV_NAT}}%`) and electric fans (`{{HAS_FAN_NAT}}%`).
 * **Medium-Load Appliances (Tier 3):** `{{IS_MED_NAT}}%` own Tier 3 appliances, led by domestic refrigerators and freezers (`{{HAS_FRIDGE_NAT}}%`).
@@ -523,105 +511,83 @@ The Capacity attribute evaluates whether the electricity supply provides suffici
 Overall lighting point ownership stands at `{{HAS_ELECTRIC_LIGHTS_NAT}}%` for electric bulbs, expanding to `{{HAS_ANY_LIGHTS_NAT}}%` when standalone solar lighting is included.
 
 #### 2. Availability (Daily Duration and Evening Supply)
-The Availability attribute captures electricity availability during the whole 24-hour day and specifically during the 4 peak evening hours (18:00 to 22:00) when household electricity demand is highest. While grid connections generally provide continuous daily service, evening supply deficits remain an operational issue: `{{PCT_EVE_SHORTAGE}}%` of grid-connected households experience less than 4 hours of supply during peak evening hours, restricting study time for school children and limiting evening productive activities.
+The Availability attribute captures electricity availability during the whole 24-hour day and specifically during the 4 peak evening hours (18:00 to 22:00) when household electricity demand is highest. `{{PCT_EVE_SHORTAGE}}%` of grid-connected households experience less than 4 hours of supply during the peak evening hours.
 
 #### 3. Reliability (Unscheduled Power Outages)
-Under MTF methodology, reliability evaluates the frequency of unscheduled power disruptions. Analysis of weekly outage intervals reveals that `{{OUTAGES_LT3_WK}}%` of grid-connected households experience fewer than 3 interruptions per week, fully satisfying the Tier 5 reliability benchmark ($\le$ 3 disruptions/week). An additional `{{OUTAGES_3TO14_WK}}%` experience 3 to 14 interruptions per week (Tier 4 standard), while `{{OUTAGES_GT14_WK}}%` experience more than 14 outages per week (average weekly disruptions: `{{AVG_OUTAGES_PER_WEEK}}`). Consequently, physical outage frequency is not the binding constraint preventing households from reaching Tier 5.
+Under MTF methodology, reliability evaluates the frequency of unscheduled power disruptions. Analysis of weekly outage intervals reveals that `{{OUTAGES_LT3_WK}}%` of grid-connected households experience fewer than 3 interruptions per week, fully satisfying the Tier 5 reliability benchmark ($\le$ 3 disruptions/week). An additional `{{OUTAGES_3TO14_WK}}%` experience 3 to 14 interruptions per week (Tier 4 standard), while `{{OUTAGES_GT14_WK}}%` experience more than 14 outages per week (average weekly disruptions: `{{AVG_OUTAGES_PER_WEEK}}`). Table 2.2b shows which attribute actually limits each connected household's tier.
 
 #### 4. Quality (Voltage Stability and Appliance Damage)
-The Quality attribute evaluates whether voltage fluctuations or surges occur with sufficient severity to damage electrical appliances. In general, household electronics and motor-driven appliances require stable voltage to operate safely. Voltage instability represents a critical bottleneck: `{{PCT_VOLTAGE_DAMAGE}}%` of grid-connected households report that voltage fluctuations and power surges have caused permanent damage to their appliances (such as televisions, refrigerators, and sound systems).
+The Quality attribute evaluates whether voltage fluctuations or surges occur with sufficient severity to damage electrical appliances. In general, household electronics and motor-driven appliances require stable voltage to operate safely. `{{PCT_VOLTAGE_DAMAGE}}%` of grid-connected households report that voltage fluctuations and power surges have caused permanent damage to their appliances (such as televisions, refrigerators, and sound systems).
 
 #### 5. Affordability (Cost of Basic Electricity Consumption)
-The Affordability attribute evaluates whether a standard electricity consumption package (defined under MTF guidelines as 365 kWh per year, or 30.4 kWh per month / 1 kWh per day) can be purchased without exceeding 5% of total household consumption expenditure. Nationwide, `{{PCT_AFFORDABLE_NAT}}%` of households satisfy the 5% affordability threshold (`{{PCT_AFFORDABLE_URB}}%` in urban areas and `{{PCT_AFFORDABLE_RUR}}%` in rural areas), indicating that recurrent monthly tariffs under existing lifeline blocks are affordable for the vast majority of connected consumers. Average monthly spending on metered grid electricity is recorded at `{{GRID_MONTHLY_SPEND_NAT}}` `{{CURRENCY_CODE}}` nationally (`{{GRID_MONTHLY_SPEND_URB}}` `{{CURRENCY_CODE}}` urban vs. `{{GRID_MONTHLY_SPEND_RUR}}` `{{CURRENCY_CODE}}` rural), with a national median expenditure of approximately 8,000 `{{CURRENCY_CODE}}`. Over 92% of connected households utilize prepaid meters—recharging in smaller, flexible increments averaging ~6,500 `{{CURRENCY_CODE}}` per purchase—while high-consuming upper-bracket urban households with refrigeration and cooling equipment pull up the national arithmetic mean.
+The Affordability attribute evaluates whether a standard electricity consumption package (defined under MTF guidelines as 365 kWh per year, or 30.4 kWh per month / 1 kWh per day) can be purchased without exceeding 5% of total household consumption expenditure. Nationwide, `{{PCT_AFFORDABLE_NAT}}%` of households satisfy the 5% affordability threshold (`{{PCT_AFFORDABLE_URB}}%` in urban areas and `{{PCT_AFFORDABLE_RUR}}%` in rural areas). The test uses a tariff of `{{TARIFF_PER_KWH}}` for the standard package (utility: {{TARIFF_UTILITY}}, effective {{TARIFF_EFFECTIVE}}). Source: {{TARIFF_SOURCE}} The result depends on this assumption: with the tariff 20% lower the share rises to `{{AFFORD_M20}}%`, and with it 20% higher the share falls to `{{AFFORD_P20}}%`. Section 2.4 reports actual spending by connected households.
 
 #### 6. Formality and Legality
-The Formality attribute assesses the legal and contractual status of the electricity connection. In {{COUNTRY_NAME}}, the vast majority of grid-connected households possess formal utility connections with registered postpaid or prepaid meters, ensuring transparent billing and formal consumer protections.
+The Formality attribute assesses the legal and contractual status of the electricity connection. For `{{BINDING_LEGALITY_PCT}}%` of grid-connected households, legality is the attribute that sets (or ties for) the lowest tier.
 
 #### 7. Health and Safety
-The Health and Safety attribute assesses whether households have experienced serious electrical accidents, electrocutions, or fire incidents resulting from the connection during the past 12 months. Across {{COUNTRY_NAME}}, serious electrical safety incidents are reported in fewer than 1% of households in the past year, reflecting general adherence to basic wiring conventions.
+The Health and Safety attribute assesses whether households have experienced serious electrical accidents, electrocutions, or fire incidents resulting from the connection during the past 12 months. For `{{BINDING_HEALTH_SAFETY_PCT}}%` of grid-connected households, health and safety is the attribute that sets (or ties for) the lowest tier.
+
+#### Which Attribute Limits the Tier of Grid-Connected Households
+
+For each grid-connected household (n = {{BINDING_N}}), the aggregate tier equals its lowest attribute tier. Table 2.2b shows the share of these households for which each attribute equals that lowest tier. A household can tie on more than one attribute, so shares add to more than 100%. The attribute with the largest share, `{{BINDING_TOP1}}` (`{{BINDING_TOP1_PCT}}%`), followed by `{{BINDING_TOP2}}` (`{{BINDING_TOP2_PCT}}%`), is where improvement would most often raise the household's tier.
+
+##### Table 2.2b: Share of Grid-Connected Households by Limiting Attribute
+
+| Attribute | Share of households where attribute equals the lowest tier (95% CI) |
+| :--- | :---: |
+{{TBL_BINDING_ROWS}}
 
 ---
 
-### 2.4 Household Grid Electricity Consumption, Expenditure, and Appliance Ownership
+### 2.4 Household Grid Electricity Expenditure and Appliance Ownership
 
-Beyond physical connection, understanding the level of electricity consumption, payment modalities, and the appliance ownership portfolio of connected households is essential for evaluating service adequacy, demand patterns, and utility revenue sustainability. In {{COUNTRY_NAME}}, grid-connected households face substantial quality and reliability constraints, yet grid electricity represents the primary modern energy anchor for domestic welfare and economic productivity.
+This section describes spending and appliance ownership among grid-connected households (households with a grid connection and positive reported electricity spending: n = {{GRID_EXP_N}} for expenditure; all grid-connected households: n = {{APPLIANCE_N}} for appliances). All estimates are survey-weighted; confidence intervals account for the clustered, stratified design. Cells marked † have fewer than 30 observations and should be read as indicative only.
 
-#### Monthly Grid Electricity Expenditures: Cash-Flow Dynamics & Dual Estimation
+#### Monthly Grid Electricity Expenditure
 
-Household electricity spending can be evaluated through two distinct empirical lenses: (1) direct recall of typical monthly spending (`SEC_C_Q25`), and (2) high-frequency transaction reconstruction based on prepaid recharge frequency and purchase amounts (`SEC_C_Q19B` & `SEC_C_Q19D`).
-
-In {{COUNTRY_NAME}}, over 92% of connected households utilize digital prepaid metering (STS prepaid tokens), purchasing electricity periodically in cash or via mobile money. Evaluating transaction records reveals critical insights into household cash-flow management:
-- **Prepaid Micro-Purchases & Transaction Medians:** Among the core cohort of prepaid customers who purchase electricity on a monthly schedule (representing 55.4% of prepaid users), the **median recharge transaction is 5,000 `{{CURRENCY_CODE}}` (~$8.33 USD)**, with a transaction mean of **7,491 `{{CURRENCY_CODE}}` (~$12.50 USD)**. Over a quarter of these households purchase tokens of 4,000 `{{CURRENCY_CODE}}` (~$6.67 USD) or less. By purchasing in smaller, flexible increments, households align energy expenditures with irregular informal income streams, avoiding the punitive reconnection fees and lump-sum billing distress common under traditional postpaid billing.
-- **Direct Typical Monthly Recall:** When asked directly regarding typical monthly electricity expenditures, grid-connected households report an overall national mean of `{{GRID_MONTHLY_SPEND_NAT}}` `{{CURRENCY_CODE}}` per month (~$18.40 USD). In urban centers, monthly electricity expenditure averages `{{GRID_MONTHLY_SPEND_URB}}` `{{CURRENCY_CODE}}`, compared to `{{GRID_MONTHLY_SPEND_RUR}}` `{{CURRENCY_CODE}}` in electrified rural communities.
-- **Distributional Skewness:** The arithmetic mean of `{{GRID_MONTHLY_SPEND_NAT}}` `{{CURRENCY_CODE}}` is heavily pulled upward by high-consuming upper-bracket urban households in Quintile 5 (averaging 12,193 `{{CURRENCY_CODE}}` / ~$20.30 USD) who operate multiple continuous cooling and refrigeration appliances. In contrast, the **national median monthly expenditure is `{{GRID_MONTHLY_SPEND_MEDIAN}}` `{{CURRENCY_CODE}}` (~$13.30 USD)**, while households in the poorest expenditure quintile (Quintile 1) report a median monthly spending of only **4,000 `{{CURRENCY_CODE}}` (~$6.67 USD)**. Mechanical frequency multiplication (recharge amount $\times$ annual frequency) yields an inflated arithmetic mean (15,676 `{{CURRENCY_CODE}}`), driven primarily by enumerator-respondent ambiguity between "twice a month" versus "twice a week" options and occasional emergency daily purchases. Anchoring analysis in direct monthly recall alongside transaction medians provides an empirically grounded, transparent depiction of domestic energy burdens.
-
-Table 2.3 presents monthly electricity expenditure disaggregated across household consumption expenditure quintiles.
+Monthly grid electricity spending is derived from the recorded annual electricity expenditure divided by twelve. Among grid-connected households the mean is `{{GRID_MONTHLY_SPEND_MEAN}}` {{CURRENCY_CODE}} per month and the median is `{{GRID_MONTHLY_SPEND_MEDIAN}}` {{CURRENCY_CODE}} (about US$`{{GRID_MONTHLY_SPEND_MEDIAN_USD}}`). Households in the poorest expenditure quintile report a median of `{{GRID_EXP_Q1_MEDIAN}}` {{CURRENCY_CODE}}, compared with `{{GRID_EXP_Q5_MEDIAN}}` {{CURRENCY_CODE}} in the richest quintile. The mean is sensitive to a small number of very high reported values; the median is therefore the preferred summary.
 
 ##### Table 2.3: Monthly Grid Electricity Expenditure by Household Expenditure Quintile
 
-| Expenditure Quintile | Mean Monthly Expenditure (`{{CURRENCY_CODE}}`) | Median Monthly Expenditure (`{{CURRENCY_CODE}}`) | Estimated Equivalent USD (Median) |
-| :--- | :---: | :---: | :---: |
-| **Quintile 1 (Poorest 20%)** | 5,681 | 4,000 | ~$6.67 |
-| **Quintile 2** | 7,838 | 5,000 | ~$8.33 |
-| **Quintile 3** | 9,062 | 10,000 | ~$16.67 |
-| **Quintile 4** | 10,318 | 7,000 | ~$11.67 |
-| **Quintile 5 (Richest 20%)** | 12,193 | 10,000 | ~$16.67 |
-| **National Grid Connected Average** | `{{GRID_MONTHLY_SPEND_NAT}}` | `{{GRID_MONTHLY_SPEND_MEDIAN}}` | ~$13.33 |
+| Expenditure quintile | n | Mean, {{CURRENCY_CODE}}/month (95% CI) | Median, {{CURRENCY_CODE}}/month | Median, US$/month |
+| :--- | :---: | :---: | :---: | :---: |
+{{TBL_GRID_EXP_ROWS}}
 
-#### Appliance Ownership Profile Across Quintiles & Econometric Literature Grounding
+*Source: MTF household survey; survey-weighted. Quintile 1 is the poorest 20% by household expenditure.*
 
-The welfare benefits and productive services delivered by electrification depend directly on household ownership of end-use appliances. In the energy economics literature, durable good adoption in developing countries is characterized by pronounced non-linearities:
-1. **The S-Curve Appliance Accumulation Paradigm:** As formalized by **Wolfram, Shelef, and Gertler (2012)** (*American Economic Review Papers & Proceedings*), appliance adoption follows a characteristic S-shaped curve as household incomes rise. Basic lighting and low-power media goods (televisions, radios, mobile phone chargers) represent "entry-level" durables that saturate rapidly even at low income levels. In contrast, energy-intensive cooling, thermal, and motor-driven appliances (refrigerators, air conditioners, electric irons, washing machines) exhibit steep income threshold effects, remaining virtually absent until households reach upper-income tiers.
-2. **Rising Middle Class and Energy Demand Surges:** **Gertler et al. (2016)** (*American Economic Review*) demonstrate that rising incomes translate into non-linear increases in residential electricity demand primarily through the accumulation of energy-using assets—particularly refrigeration and space cooling—rather than increased utilization of existing basic equipment.
-3. **The Low Initial Demand Paradox in Sub-Saharan Africa:** As documented by **Lee, Miguel, and Wolfram (2020)** (*American Economic Review*), grid connections among newly electrified rural households in Sub-Saharan Africa initially generate modest consumption levels because connected families face severe liquidity constraints that prevent them from purchasing durable appliances beyond basic lighting and phone charging.
-4. **Thermodynamic Baseloads:** **Davis (2008)** (*Journal of Political Economy*) highlights that refrigeration establishes an inflexible continuous thermodynamic baseload driven by ambient climatic conditions, which locks in a permanent floor of residential energy consumption once adopted.
+#### Appliance Ownership Among Grid-Connected Households
 
-Table 2.4 details the empirical appliance ownership profile among grid-connected households in {{COUNTRY_NAME}} across expenditure quintiles, reporting design-based survey-weighted Wald tests of statistical significance across the socioeconomic gradient.
+Table 2.4 reports ownership by expenditure quintile. The last two columns give the average change in ownership per quintile step (percentage points) and the p-value of a design-based trend test (weighted regression with PSU-clustered variance). Ownership rises significantly with expenditure for: {{APPLIANCE_SIG_LIST}}. No significant trend was found for: {{APPLIANCE_NONSIG_LIST}}.
 
-##### Table 2.4: Household Appliance Ownership Rates Among Grid Customers by Expenditure Quintile (%)
+##### Table 2.4: Appliance Ownership Among Grid-Connected Households by Expenditure Quintile (%)
 
-| Appliance Category | Q1 (Poorest) | Q2 | Q3 | Q4 | Q5 (Richest) | Grid Customers Total | Statistical Significance (Wald Trend Test) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Electric Lighting (Consolidated: LED, CFL, Tube, Incandescent)** | 100.0% | 87.8% | 93.7% | 93.2% | 92.9% | 92.8% | $p = 0.933$ (Not Significant) |
-| **Television (Consolidated: Flat screen, Color, B&W)** | 64.3% | 66.7% | 46.1% | 53.1% | 64.2% | 60.5% | $p = 0.168$ (Not Significant) |
-| **Mobile Phone Charger (Smartphone & Basic)** | 91.4% | 53.2% | 37.2% | 46.7% | 56.9% | 53.5% | $p = 0.548$ (Not Significant) |
-| **Radio / Sound System (Electric & Battery)** | 42.3% | 10.4% | 38.8% | 22.9% | 25.6% | 25.8% | $p = 0.866$ (Not Significant) |
-| **Refrigerator / Freezer (Electric & Solar)** | 48.9% | 44.8% | 48.0% | 47.1% | 66.2% | 59.4% | $p = 0.013^{**}$ |
-| **Electric Fan** | 27.0% | 26.8% | 35.0% | 29.6% | 67.4% | 54.2% | $p < 0.001^{***}$ |
-| **Electric Iron** | 0.0% | 0.0% | 19.5% | 8.2% | 22.2% | 17.7% | $p < 0.001^{***}$ |
-| **Computer / Laptop** | 0.0% | 4.5% | 10.4% | 9.2% | 21.4% | 16.7% | $p < 0.001^{***}$ |
-| **Electric Water Heater** | 0.0% | 0.0% | 1.5% | 7.6% | 9.8% | 7.9% | $p = 0.012^{**}$ |
-| **Microwave Oven** | 0.0% | 0.0% | 0.0% | 2.3% | 9.0% | 6.2% | $p < 0.001^{***}$ |
-| **Blender / Food Processor** | 0.0% | 0.0% | 0.0% | 5.2% | 7.3% | 5.7% | $p < 0.001^{***}$ |
-| **Internet Modem / Router** | 0.0% | 0.0% | 0.0% | 0.0% | 5.9% | 3.8% | $p = 0.001^{***}$ |
-| **Air Conditioner (AC)** | 0.0% | 0.0% | 0.0% | 0.0% | 3.0% | 1.9% | $p = 0.001^{***}$ |
+| Appliance | Q1 | Q2 | Q3 | Q4 | Q5 | All | Change per quintile (pp) | Trend p-value |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+{{TBL_APPLIANCE_ROWS}}
 
-*Note: Table 2.4 reports weighted appliance ownership rates specifically among national grid-connected households. Asterisks denote statistical significance based on design-based survey-weighted Wald tests ($^{***} p < 0.01, ^{**} p < 0.05, ^{*} p < 0.1$) adjusting for PSU cluster correlation and sampling weights. Electric lighting consolidates incandescent, fluorescent tube, compact fluorescent (CFL), LED bulbs, and solar bulbs. Television consolidates CRT color, flat screen LCD/LED, black & white, and solar televisions.*
+#### Correlates of Electricity Expenditure
 
-The empirical results in Table 2.4 provide striking empirical validation of the Wolfram et al. (2012) framework in {{COUNTRY_NAME}}:
-- **Universal Saturation of Entry-Level Services:** Electric lighting (92.8% overall; 100.0% in Q1), televisions (60.5%), and mobile phone chargers (53.5%) display statistically insignificant socioeconomic gradients across quintiles ($p > 0.15$). Once hooked to the network, households across all wealth strata prioritize illumination and information services.
-- **Steep S-Curve Adoption for Cooling and Thermal Durables:** In contrast, electric fans ($p < 0.0001^{***}$), electric irons ($p < 0.0001^{***}$), computers/laptops ($p < 0.0001^{***}$), microwaves ($p < 0.0001^{***}$), blenders ($p < 0.0004^{***}$), and air conditioners ($p < 0.0013^{***}$) exhibit highly significant socioeconomic gradients. In the bottom quintile (Q1), ownership of irons, PCs, microwaves, blenders, and air conditioners is literally 0.0%. Ownership emerges abruptly in Quintiles 4 and 5 as households cross the income threshold necessary to finance high-wattage durable investments.
+Table 2.5 shows a weighted least squares regression of the log of monthly grid electricity spending (n = {{REG_N}}) on expenditure quintile, household size, and ownership of selected appliances, with PSU-clustered standard errors. The coefficients are associations, not causal effects; "% effect" is the implied percentage difference in monthly spending, 100 x (exp(coefficient) - 1).
 
-#### Empirical Determinants of Electricity Expenditure: Econometric Model
+##### Table 2.5: Weighted Regression of Log Monthly Grid Electricity Spending
 
-To examine which socioeconomic and technological factors drive household electricity consumption, a Weighted Least Squares (WLS) econometric regression was estimated on monthly grid electricity spending:
-
-$$\ln(\text{Grid Expenditure}_i) = \beta_0 + \beta_1 \text{Quintile}_i + \beta_2 \text{HHSize}_i + \sum_k \gamma_k \text{Appliance}_{ki} + \varepsilon_i$$
-
-Empirical estimation yields several critical insights into household energy demand:
-1. **Baseload Thermodynamic Refrigeration Load:** Holding household wealth and family size constant, owning a refrigerator or freezer is the single strongest appliance determinant of electricity expenditure ($\beta = +0.1901, t = 2.68^{***}, p < 0.01$). Refrigerator ownership increases monthly electricity expenditure by **+20.9%** (an absolute increase of **+2,250.3 `{{CURRENCY_CODE}}`/month**). In {{COUNTRY_NAME}}'s high ambient temperature climate, compressors run continuously to maintain food preservation, representing a rigid baseload energy demand as predicted by Davis (2008).
-2. **Media and Information Services:** Television ownership exerts a statistically significant positive effect on electricity spending ($\beta = +0.1471, t = 2.16^{**}, p < 0.05$), increasing monthly spending by **+15.8% (+784.4 `{{CURRENCY_CODE}}`/month)**.
-3. **Income and Wealth Elasticity:** Household consumption expenditure quintile is strongly correlated with electricity spending ($\beta = +0.0981, t = 2.28^{**}, p < 0.05$), with each step increase in quintile raising monthly grid spending by **+10.3% (+1,145.5 `{{CURRENCY_CODE}}`/month)**. This captures both the accumulation of secondary appliances and longer daily utilization hours among wealthier households (Gertler et al., 2016).
-4. **Cooling and Thermal Loads:** Electric fans contribute an additional **+10.9% (+949.2 `{{CURRENCY_CODE}}`/month)** to monthly bills. Notably, high-power resistive and compressor appliances—such as electric irons (17.7% grid ownership), water heaters (7.9%), microwave ovens (6.2%), and air conditioners (1.9%)—are almost entirely absent from the bottom three quintiles and concentrate within the top quintile, creating steep peak-demand drivers for the national utility. Consistent with Dinkelman (2011), the diffusion of thermal and motor-driven home production durables (e.g., irons and food processors) represents a crucial frontier for liberating domestic labor time, but currently remains severely constrained by household capital barriers.
-
----
+| Term | Coefficient | Std. error | % effect | p-value |
+| :--- | :---: | :---: | :---: | :---: |
+{{TBL_REG_ROWS}}
 
 ### 2.5 Improving access to electricity
 
 #### The "Under-the-Grid" Densification Paradox
 In {{COUNTRY_NAME}}, `{{UNDER_THE_GRID_NAT}}%` of households reside in electrified Enumeration Areas (EAs)—meaning low-voltage distribution transformers and lines already pass directly through their communities. However, only `{{GRID_UPTAKE_NAT}}%` of households living in these electrified EAs are connected to the grid (`{{GRID_UPTAKE_URB}}%` in urban areas and `{{GRID_UPTAKE_RUR}}%` in rural areas), leaving an unconnected deficit of `{{UNDER_GRID_UNCONNECTED_NAT}}%`.
 
-Connecting an under-the-grid household requires only a service drop wire, an electric meter, and internal household wiring, bypassing the substantial capital expenditure required for high-voltage transmission lines, substations, and medium-voltage feeder extensions. Expanding grid uptake in electrified EAs from the baseline rate of `{{GRID_UPTAKE_NAT}}%` to **60.0%** would add **27.2 percentage points** to national electrification, connecting thousands of families at the lowest marginal cost per connection.
+Connecting an under-the-grid household requires only a service drop wire, an electric meter, and internal household wiring, bypassing the substantial capital expenditure required for high-voltage transmission lines, substations, and medium-voltage feeder extensions. Because `{{DENS_SHARE_ELECTRIFIED_EA}}%` of households live in electrified EAs and `{{DENS_UPTAKE_BASE}}%` of them are connected, raising the connection rate in those EAs to 60% would add about `{{DENS_GAIN_60}}` percentage points to national grid access (share of households in electrified EAs x increase in the connection rate). Table 2.6 shows the effect of alternative connection targets.
+
+##### Table 2.6: Effect of Raising the Connection Rate in Electrified EAs on National Grid Access
+
+| Connection rate reached in electrified EAs | Added national grid access (percentage points) |
+| :--- | :---: |
+{{TBL_SCENARIO_ROWS}}
 
 Figure 4 visualizes the national densification funnel: progressing from total households to residence in electrified EAs, connected households, and the unconnected deficit.
 
@@ -649,15 +615,15 @@ Figure 6 plots the comparative cumulative willingness-to-pay demand curves for n
 ![Figure 6: Willingness to Pay Cumulative Demand Curves for National Grid Connection]({{CHART_WTP_GRID}})
 *Figure 6: Comparative cumulative willingness-to-pay demand curves for grid connection across payment modalities and installment financing horizons.*
 
-#### Off-Grid Solar Market Dynamics & Island Electrification
-For households residing in remote settlements located beyond the physical reach of the national distribution network, decentralized off-grid solar solutions represent the primary electrification pathway. Empirical device ownership reveals a diverse off-grid market: while single solar lanterns represent 43.2% of primary devices among solar adopters, multi-light Solar Lighting Systems (SLS) account for 47.6% (reaching 51.7% in rural areas), and larger Solar Home Systems (SHS) represent 9.2%. Expanding service depth to support domestic entertainment, refrigeration, and productive appliances requires stimulating adoption of higher-capacity certified Solar Home Systems (SHS).
+#### Off-Grid Solar Market Dynamics
+For households residing in remote settlements located beyond the physical reach of the national distribution network, decentralized off-grid solar solutions represent the primary electrification pathway. Empirical device ownership reveals a diverse off-grid market: single solar lanterns are the primary device for `{{SOLAR_PRIMARY_LANTERN_NAT}}%` of solar-using households, multi-light Solar Lighting Systems (SLS) for `{{SOLAR_PRIMARY_SLS_NAT}}%` (`{{SOLAR_PRIMARY_SLS_RUR}}%` in rural areas), and larger Solar Home Systems (SHS) for `{{SOLAR_PRIMARY_SHS_NAT}}%`.
 
-Household demand for off-grid Solar Home Systems is highly sensitive to both upfront equipment pricing and installment credit flexibility, as visualized in the cumulative willingness-to-pay demand curves in Figure 7. While upfront cash purchases are constrained by household liquidity, offering installment credit horizons of 6 to 24 months dramatically expands adoption across all subsidy levels (33%, 66%, and 100% price benchmarks). Even under a 24-month financing facility, approximately `{{WTP_SOLAR_NEVER_NAT}}%` of households decline the offer; among households declining, `{{REFUSE_SOLAR_COST_NAT}}%` cite equipment purchase costs and inability to meet monthly installment commitments as the decisive obstacle, while others report having sufficient alternative energy solutions. Consequently, bridging the final off-grid access gap requires coupling PAYGo mobile-money installments with targeted capital end-user subsidies and consumer awareness campaigns regarding certified equipment performance standards.
+Figure 7 shows cumulative willingness-to-pay demand curves for off-grid solar devices at the upfront and installment terms and price benchmarks tested in the survey. Even under the longest financing term tested (24 months), approximately `{{WTP_SOLAR_NEVER_NAT}}%` of households decline the offer; among households declining, `{{REFUSE_SOLAR_COST_NAT}}%` cite equipment purchase costs and inability to meet monthly installment commitments as the decisive obstacle, while others report having sufficient alternative energy solutions.
 
 ![Figure 7: Willingness to Pay Cumulative Demand Curves for Off-Grid Solar Devices]({{CHART_WTP_SOLAR}})
 *Figure 7: Comparative cumulative willingness-to-pay demand curves for off-grid solar kits across upfront price subsidies and installment financing terms.*
 
-During power interruptions, grid-connected households rely on substitute lighting coping mechanisms, primarily disposable dry-cell battery torches (`{{GRID_BACKUP_TORCH_NAT}}%`), while `{{GRID_BACKUP_NONE_NAT}}%` have no alternative backup source. Special geographic planning is essential for isolated insular territories—most notably the Bijagós archipelago—where submarine cable grid interconnection is technically and economically unviable. Electrification in these communities remains below 1%, necessitating maritime logistics corridors, localized spare-parts depots, and climate-resilient solar-plus-storage mini-grids engineered to withstand saline maritime operating conditions.
+During power interruptions, grid-connected households rely on substitute lighting coping mechanisms, primarily disposable dry-cell battery torches (`{{GRID_BACKUP_TORCH_NAT}}%`), while `{{GRID_BACKUP_NONE_NAT}}%` have no alternative backup source.
 
 ---
 
@@ -667,9 +633,9 @@ During power interruptions, grid-connected households rely on substitute lightin
 
 Beyond the choice of stove and fuel technologies, different contextual factors contribute to the household cooking experience, including human behavior (who cooks, what is cooked, and how often), housing conditions (kitchen location, ventilation, and living space arrangement), and household economic constraints. In {{COUNTRY_NAME}}, cooking practices exert profound impacts on public health, forest degradation, greenhouse gas emissions, and intra-household female labor allocation.
 
-Cooking energy in {{COUNTRY_NAME}} is characterized by an overwhelming reliance on solid biomass fuels. Solid fuels—principally gathered firewood and artisanal charcoal—serve over 95% of the population. In rural areas, gathered firewood is the nearly universal primary cooking fuel, whereas urban households rely heavily on purchased charcoal alongside firewood. Clean cooking fuels such as Liquefied Petroleum Gas (LPG) and grid electricity remain confined to a small fraction of affluent urban households (`{{CLEAN_STOVE_NAT}}%` nationally; `{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural).
+Cooking energy in {{COUNTRY_NAME}} relies mainly on solid biomass stoves (open fires and traditional stoves; see the stove shares below). Clean cooking stoves (LPG and electric) are the main stove for `{{CLEAN_STOVE_NAT}}%` of households nationally (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural).
 
-Nationwide, `{{STOVE_3STONE_N}}%` of households cook primarily over a **three-stone open fire** (`{{STOVE_3STONE_U}}%` in urban areas and `{{STOVE_3STONE_R}}%` in rural areas). Traditional metal and artisanal charcoal stoves serve `{{STOVE_TRAD_N}}%` of households nationally (`{{STOVE_TRAD_U}}%` urban vs. `{{STOVE_TRAD_R}}%` rural). **Improved Cookstoves (ICS)** represent only `{{STOVE_ICS_N}}%` nationwide (`{{STOVE_ICS_U}}%` in urban areas and `{{STOVE_ICS_R}}%` in rural areas), indicating that the commercial market for high-efficiency biomass stoves remains nascent. Modern clean fuel stoves (LPG and electric) are used by only `{{CLEAN_STOVE_NAT}}%` of households (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural), with electric cooking accounting for `{{STOVE_ELEC_N}}%` nationwide.
+Nationwide, `{{STOVE_3STONE_N}}%` of households cook primarily over a **three-stone open fire** (`{{STOVE_3STONE_U}}%` in urban areas and `{{STOVE_3STONE_R}}%` in rural areas). Traditional metal and artisanal charcoal stoves serve `{{STOVE_TRAD_N}}%` of households nationally (`{{STOVE_TRAD_U}}%` urban vs. `{{STOVE_TRAD_R}}%` rural). **Improved Cookstoves (ICS)** represent only `{{STOVE_ICS_N}}%` nationwide (`{{STOVE_ICS_U}}%` in urban areas and `{{STOVE_ICS_R}}%` in rural areas). Modern clean fuel stoves (LPG and electric) are the main stove of `{{CLEAN_STOVE_NAT}}%` of households (`{{CLEAN_STOVE_URB}}%` urban vs. `{{CLEAN_STOVE_RUR}}%` rural), with electric cooking accounting for `{{STOVE_ELEC_N}}%` nationwide. Together, open fires and traditional stoves account for `{{THREESTONE_NAT}}%`. Shares for clean stoves rest on very few sampled households (see Section 3.3) and are indicative only.
 
 Figure 8 illustrates the distribution of primary cookstove technologies and fuels across national, urban, and rural populations.
 
@@ -682,13 +648,11 @@ Table 3.1 details the distribution of primary cookstoves across localities along
 
 ### Table 3.1: Primary Cookstove Distribution Across National, Urban, and Rural Populations
 
-<!-- AUTO-GENERATED: Rows below are populated from cookstove_calibration.csv.
-     COORDINATOR ACTION REQUIRED: Review stove descriptions and ISO Emission Tier assignments
-     with a cookstove expert before finalizing. Edit cookstove_calibration.csv in the Tools/ directory. -->
+Stove groups, fuels and ISO emission tiers come from the Cookstove_Typology sheet of the approved Calibration workbook. Shares are survey-weighted; "Households (n)" is the number of sampled households. Stoves not classified in the Calibration are shown in the "other / unclassified" row so that each column sums to 100%.
 
-| Primary Cookstove Typology | Nationwide (%) | Urban (%) | Rural (%) | Primary Fuel Used | ISO Emission Tier |
-| :--- | :---: | :---: | :---: | :--- | :---: |
-{{COOKSTOVE_STATS_TABLE_ROWS}}
+| Primary Cookstove Typology | Nationwide (%) | Urban (%) | Rural (%) | Households (n) | Primary Fuel | ISO Emission Tier |
+| :--- | :---: | :---: | :---: | :---: | :--- | :---: |
+{{TBL_STOVE_ROWS}}
 
 ---
 
@@ -704,15 +668,17 @@ Figure 9 displays the distribution of households across MECS cooking tiers natio
 ![Figure 9: Multi-Tier Framework Modern Energy Cooking Services (MECS) Tier Distribution]({{CHART_COOKING_TIERS}})
 *Figure 9: Multi-Tier Framework Modern Energy Cooking Services (MECS) tier distribution across National, Urban, and Rural populations.*
 
-As shown in Figure 9, the vast majority of households (`{{COOK_T01_NAT}}%` nationwide; `{{COOK_T01_URB}}%` urban and `{{COOK_T01_RUR}}%` rural) remain in **Tier 0 or Tier 1 (No Access)**. Full modern energy cooking services (Tiers 4–5) reach only `{{CLEAN_STOVE_NAT}}%` of households nationwide (`{{CLEAN_STOVE_URB}}%` in urban areas and `{{CLEAN_STOVE_RUR}}%` in rural areas).
+As shown in Figure 9, most households (`{{COOK_T01_NAT}}%` nationwide; `{{COOK_T01_URB}}%` urban and `{{COOK_T01_RUR}}%` rural) remain in **Tier 0 or Tier 1 (No Access)**. Full modern energy cooking services (Tiers 4–5) reach only `{{CLEAN_STOVE_NAT}}%` of households nationwide (`{{CLEAN_STOVE_URB}}%` in urban areas and `{{CLEAN_STOVE_RUR}}%` in rural areas).
 
 #### Cookstove Time-Use Analysis by Technology
-Household survey data reveal that cooking technology directly determines domestic time expenditure:
-* **Three-Stone Open Fires:** Households relying on three-stone open fires spend an average of `{{HR_3STONE_NAT}}` hours per week cooking (equivalent to 156 minutes per day), driven by low heat concentration and unstable combustion.
-* **Traditional Charcoal Stoves:** Traditional metal and artisanal ceramic braziers require an average of `{{HR_TRAD_NAT}}` hours per week (101 minutes per day).
-* **Improved Cookstoves (ICS):** Enclosed combustion chambers in ICS units reduce cooking time to `{{HR_ICS_NAT}}` hours per week (97 minutes per day).
-* **Modern LPG Stoves:** Pressurized gas burners dramatically cut cooking time to `{{HR_LPG_NAT}}` hours per week (72 minutes per day)—yielding a net time saving of **over 11 hours per week** compared to open fires.
-* **Electric Stoves:** Electric cooking appliances average `{{HR_ELEC_NAT}}` hours per week among the small group of adopting households.
+
+Table 3.2 reports weekly cooking time among households that use each type of stove. Time per stove is the sum of reported minutes for boiling water and for morning, afternoon and evening cooking, multiplied by the number of days per week the stove is used; records with a missing-value code are excluded. Households with more than one stove of the same type are counted once, with their times summed. Cells marked † rest on fewer than 30 households or fewer than 5 enumeration areas and are indicative only.
+
+##### Table 3.2: Weekly Cooking Time by Stove Type (households using the stove)
+
+| Stove type | Households (n) | Mean hours per week (95% CI) | Mean minutes per day (weekly hours / 7) |
+| :--- | :---: | :---: | :---: |
+{{TBL_COOK_TIME_ROWS}}
 
 ---
 
@@ -720,11 +686,9 @@ Household survey data reveal that cooking technology directly determines domesti
 
 Cookstove stacking—the concurrent use of multiple cookstoves and fuels—reflects a household's strategy to meet diverse domestic cooking needs, accommodate large cooking vessels, and hedge against fuel price volatility or stock-outs.
 
-In {{COUNTRY_NAME}}, rather than transitioning entirely to a single modern appliance, households rely heavily on **multi-device biomass stacking**. Many households operate both an open three-stone fire for lengthy staple food preparation (such as boiling cassava, grains, and tubers) and a portable traditional charcoal burner for faster meal preparation and reheating. While ownership of clean cooking devices stands at `{{PCT_CLEAN_STOVE_OWNERSHIP}}%` nationally, `{{PCT_STOVE_STACKING}}` percentage points of households (representing over 80% of clean stove owners) continue to stack with traditional biomass stoves, resulting in `{{PCT_STACKING_DILUTION}}%` of clean owners remaining in an Exposure Tier 0 or 1 classification due to this smoke exposure dilution effect. Where clean fuel stoves (LPG or electric) are present (`{{CLEAN_STOVE_NAT}}%` nationally), households frequently retain traditional biomass stoves as secondary devices to save expensive gas or electricity units.
+Clean cooking stoves are the main stove for `{{CLEAN_OWNER_PCT}}%` of households (`{{CLEAN_OWNER_N}}` sampled households). Among these, `{{STACK_AMONG_OWNERS}}%` also use other stoves (n = {{STACK_AMONG_OWNERS_N}}). With so few households, stacking patterns and the exposure dilution among clean-stove owners cannot be estimated reliably, and Figure 10 should be read as illustrative.
 
-Under standard MTF methodology, the Exposure attribute is evaluated based on the primary cookstove and kitchen ventilation conditions; secondary stove stacking is not accounted for in the primary tier rating. Consequently, households whose primary stove is clean are classified in high tiers even if secondary biomass fires are operated, while households retaining open fires as their primary cooking technology remain in Exposure Tier 0 or 1 regardless of secondary clean device ownership.
-
-**Epidemiological Evidence and WHO IAQ Guidelines:** Epidemiological studies (Burnett et al. 2014; Smith and Peel 2010) and World Health Organization (WHO 2014) Indoor Air Quality Guidelines emphasize the severe non-linearity of the dose-response relationship between fine particulate matter (PM2.5) exposure and cardiopulmonary health outcomes. Because the health damage curve is supra-linear at elevated exposure levels, retaining even occasional secondary use of an open fire (1–2 cooking sessions per week) dilutes more than 80% of the potential respiratory and cardiovascular benefits of clean cooking adoption. Meaningful health protection requires achieving near-complete displacement of traditional biomass combustion.
+Under standard MTF methodology, the Exposure attribute is evaluated based on the primary cookstove and kitchen ventilation conditions; secondary stove stacking is not accounted for in the primary tier rating. Households whose primary stove is clean are therefore classified in high tiers even if secondary biomass fires are operated, while households whose primary stove is an open fire remain in Exposure Tier 0 or 1 regardless of secondary clean device ownership.
 
 Figure 10 displays cookstove stacking patterns and the exposure dilution effect among clean cookstove owners.
 
@@ -788,11 +752,15 @@ Table 4.1 presents the complete demographic and socioeconomic profile across hou
 
 ### 4.2 Energy Access and Willingness to Pay by Gender of Household Head
 
-Across {{COUNTRY_NAME}}, electricity access (Tier 1+) is recorded at `{{FHH_ELEC_ACC}}%` for female-headed households compared to `{{MHH_ELEC_ACC}}%` for male-headed households. This modest difference is primarily driven by the spatial concentration of female-headed households in urban and peri-urban centers where grid infrastructure is more prevalent.
+Comparisons below test the difference between female- and male-headed households using the survey design; "not statistically different" means the 95% confidence interval of the difference includes zero.
 
-A key structural barrier facing female heads is access to formal credit: only `{{CREDIT_ACCESS_FHH}}%` of female heads have access to loans or credit from formal financial institutions, compared to `{{CREDIT_ACCESS_MHH}}%` of male heads. This liquidity gap directly impacts upfront connection affordability: stated willingness to pay upfront grid connection fees is lower among female heads (`{{WTP_GRID_UPFRONT_FHH}}%` vs. `{{WTP_GRID_UPFRONT_MHH}}%`). However, when offered a 12-month installment plan, female willingness surges to `{{WTP_GRID_12M_FHH}}%`, narrowing the gap and highlighting the critical necessity of utility-backed flexible payment schemes.
+Electricity access (Tier 1+) is `{{GENDER_ELEC_FHH}}%` for female-headed households and `{{GENDER_ELEC_MHH}}%` for male-headed households: the female-headed rate is `{{GENDER_ELEC_VERDICT}}` the male-headed rate (difference `{{GENDER_ELEC_DIFF}}` percentage points, 95% CI `{{GENDER_ELEC_CI}}`). The share of households living in urban areas is `{{GENDER_URBAN_FHH}}%` among female-headed and `{{GENDER_URBAN_MHH}}%` among male-headed households (difference `{{GENDER_URBAN_DIFF}}` points, CI `{{GENDER_URBAN_CI}}`); the report does not decompose the access difference by location.
 
-Furthermore, cookstove purchase decisions are reported as made primarily by female household members in `{{COOK_DEC_FEMALE_NAT}}%` of households, by male members in `{{COOK_DEC_MALE_NAT}}%`, and jointly in `{{COOK_DEC_JOINT_NAT}}%`. Because women are the principal decision-makers regarding cooking technologies, clean cooking marketing, financing mechanisms, and user-training programs must be tailored directly to female consumers.
+Access to credit is `{{GENDER_CREDIT_FHH}}%` for female heads and `{{GENDER_CREDIT_MHH}}%` for male heads (difference `{{GENDER_CREDIT_DIFF}}` points, CI `{{GENDER_CREDIT_CI}}`): female-headed households are `{{GENDER_CREDIT_VERDICT}}` male-headed households. Willingness to pay the grid connection fee upfront is `{{GENDER_WTP_UPFRONT_FHH}}%` for female heads and `{{GENDER_WTP_UPFRONT_MHH}}%` for male heads (female `{{GENDER_WTP_UPFRONT_VERDICT}}` male; CI `{{GENDER_WTP_UPFRONT_CI}}`). With a 12-month installment plan the shares are `{{GENDER_WTP_12M_FHH}}%` and `{{GENDER_WTP_12M_MHH}}%` (female `{{GENDER_WTP_12M_VERDICT}}` male; CI `{{GENDER_WTP_12M_CI}}`).
+
+The clearest gap is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads (female `{{GENDER_EDUC_NONE_VERDICT}}` male; difference `{{GENDER_EDUC_NONE_DIFF}}` points, CI `{{GENDER_EDUC_NONE_CI}}`).
+
+Cookstove purchase decisions are reported as made primarily by female household members in `{{COOK_DEC_FEMALE_NAT}}%` of households, by male members in `{{COOK_DEC_MALE_NAT}}%`, and jointly in `{{COOK_DEC_JOINT_NAT}}%`.
 
 ---
 
@@ -802,9 +770,9 @@ In seminal econometric work on the employment effects of infrastructure expansio
 
 Time-use data from the {{SURVEY_YEAR}} MTF survey in {{COUNTRY_NAME}} provide empirical verification of this home production burden. Adult women spend an average of `{{WOMEN_COOK_TIME}}` minutes per day preparing meals, compared to `{{MEN_COOK_TIME}}` minutes for adult men.
 
-In addition to cooking, adult women bear the primary responsibility for fuelwood collection and preparation. In firewood-gathering communities, 99.3% of adult women actively participate in collection, with each trip requiring an average of 53.5 minutes (undertaken 1 to 3 times per week). In addition, fuel preparation takes an average of 21.1 minutes daily. Annualized across 365 calendar days, women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for adult men), which equates to approximately 81 hours or **`{{WOMEN_FUEL_WORKDAYS}}` full eight-hour working days lost per woman each year** solely to fuel gathering. When combined with daily cooking (`{{WOMEN_COOK_TIME}}` minutes), adult women dedicate over **1.8 hours (108 minutes) every single day** to domestic energy chores.
+In addition to cooking, adult women bear the primary responsibility for fuelwood collection and preparation. with trip times and frequencies as recorded in the survey. Annualized across 365 calendar days, women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for adult men), equivalent to `{{WOMEN_FUEL_WORKDAYS}}` eight-hour working days per woman per year spent on fuel gathering. Together with cooking (`{{WOMEN_COOK_TIME}}` minutes per day), the time women spend on cooking and fuel gathering is the sum of the two averages.
 
-The substantial time spent collecting and preparing firewood bundles over long distances deprives rural women of opportunities for agricultural commercialization, micro-enterprise operations, child care, and schooling. Transitioning to modern energy cooking services and high-efficiency cookstoves directly frees female labor from domestic chores, serving as a powerful catalyst for female wage employment, enterprise formation, and human capital accumulation.
+The survey does not measure how freed-up time would be used; the link between cleaner cooking and women's employment cited above comes from the literature, not from this survey.
 
 Figure 13 illustrates the intra-household time-use burden for meal preparation and firewood collection across adult women and men.
 
@@ -824,36 +792,40 @@ Integrating gender considerations into national energy planning requires address
 
 ## CHAPTER 5: STRATEGIC POLICY RECOMMENDATIONS & INVESTMENT ROADMAP
 
-Based on the empirical findings of the {{SURVEY_YEAR}} Multi-Tier Framework survey, the Government of {{COUNTRY_NAME}}, international development partners, utility operators, and private sector financiers should prioritize six strategic intervention pillars alongside institutional data systems:
+Based on the empirical findings of the {{SURVEY_YEAR}} Multi-Tier Framework survey, the following pillars are proposed for the Government of {{COUNTRY_NAME}}, development partners, utility operators and private financiers. Each pillar states the survey evidence it rests on. Responsible institutions, costs and sequencing are not derived from survey data; they are to be set with the country team and are not stated here.
 
-> [!NOTE]
-> **COUNTRY COORDINATOR ACTION REQUIRED:** Adapt the strategic pillars below to align with country institutional mandates, national utility expansion programs (e.g., ASCENT, Mission 300 Compact), and ongoing donor co-financing facilities.
+### 1. Distribution Network Quality and Evening Supply
+Among grid-connected households, `{{BINDING_TOP1}}` is the attribute that most often sets the lowest tier (`{{BINDING_TOP1_PCT}}%`), followed by `{{BINDING_TOP2}}` (`{{BINDING_TOP2_PCT}}%`; Table 2.2b). `{{PCT_EVE_SHORTAGE}}%` of grid-connected households receive less than 4 hours of supply in the evening peak, `{{PCT_VOLTAGE_DAMAGE}}%` report appliance damage from voltage problems, and `{{OUTAGES_LT3_WK}}%` have fewer than 3 outages per week (average `{{AVG_OUTAGES_PER_WEEK}}` per week). Reinforcing supply during the evening peak and protecting against voltage problems would address the attributes the data shows are limiting tiers. Stable supply is also a precondition for any future electric cooking.
 
-### 1. Distribution Network Quality & Voltage Surge Protection
-To eliminate severe appliance damage affecting `{{PCT_VOLTAGE_DAMAGE}}%` of grid-connected households, the national power utility must prioritize distribution network reinforcement. Overloaded distribution transformers require urgent upgrading, complemented by the deployment of Automatic Voltage Regulators (AVRs) and localized surge suppression equipment. Furthermore, medium- and low-voltage feeders must be reinforced during peak evening hours (18:00 to 22:00) to resolve evening supply shortfalls (`{{PCT_EVE_SHORTAGE}}%` receiving <4 hours). Importantly, technical voltage stabilization is an indispensable infrastructure prerequisite before promoting modern high-wattage electric cooking devices. Preventive vegetation management and automated fault detection should also be institutionalized to sustain low interruption frequencies (`{{AVG_OUTAGES_PER_WEEK}}` disruptions/week, with `{{OUTAGES_LT3_WK}}%` receiving <3 outages/week) and enable grid consumers to achieve high-tier service.
+### 2. Connecting Households in Electrified Areas
+`{{UNDER_THE_GRID_NAT}}%` of households live in electrified enumeration areas, but only `{{GRID_UPTAKE_NAT}}%` of them are connected. Raising that rate to 60% would add about `{{DENS_GAIN_60}}` percentage points to national grid access; Table 2.6 gives other targets. Willingness to pay the connection fee upfront is `{{WTP_GRID_UPFRONT_NAT}}%`, compared with `{{WTP_GRID_12M_NAT}}%` if the fee can be paid over 12 months and `{{WTP_GRID_WAIVED_NAT}}%` if it is waived. Among households that would not connect even with a waived fee, `{{REFUSE_WIRING_COST_NAT}}%` cite the cost of internal wiring. Installment payment of the connection fee and support for internal wiring follow directly from these results.
 
-### 2. Accelerated Last-Mile Grid Densification via 'Ready Boards' & Installment Modalities
-Last-mile grid densification offers the fastest and most capital-efficient pathway to expanding national access. While `{{UNDER_THE_GRID_NAT}}%` of households live in electrified Enumeration Areas, only `{{GRID_UPTAKE_NAT}}%` are connected, creating an unconnected under-the-grid deficit of `{{UNDER_GRID_UNCONNECTED_NAT}}%`. Raising uptake in electrified EAs to 60.0% would add **27.2 percentage points** to national electrification at a fraction of the cost of greenfield grid extension. To unlock household demand, utilities should introduce standardized on-bill connection installment facilities spread over 12 to 24 months, bridging the gap between stated upfront cash willingness (`{{WTP_GRID_UPFRONT_NAT}}%`) and 12-month installment willingness (`{{WTP_GRID_12M_NAT}}%`). Concurrently, internal house wiring bottlenecks—cited by `{{REFUSE_WIRING_COST_NAT}}%` of households who decline connection even when fees are waived—must be overcome through the scale-up of standardized pre-wired 'ready boards' and subsidized internal installation packages.
+### 3. Off-Grid Solar Where the Grid Does Not Reach
+In rural areas `{{GRID_ACC_RUR}}%` of households are served by the grid and `{{SOLAR_ACC_RUR}}%` by off-grid solar, while `{{ELEC_T0_NAT}}%` of households nationwide remain in Tier 0. Households outside electrified areas depend on off-grid options. The survey describes the devices households own (Annex 3) but does not measure delivery cost, so the choice between mini-grids and solar home systems needs separate analysis.
 
-### 3. High-Tier Off-Grid Solar & Island Electrification Acceleration
-For remote populations residing beyond the physical reach of the national distribution network, off-grid solar policy should accelerate the transition from entry-level solar lanterns (representing 43.2% of primary devices among solar adopters) and basic Solar Lighting Systems (47.6%) toward certified (IEC/VeraSol) multi-light Solar Home Systems (currently 9.2%) capable of powering domestic entertainment, refrigeration, and productive equipment. Expanding digital Pay-As-You-Go (PAYGo) consumer financing and Results-Based Financing (RBF) facilities will enhance equipment affordability. Furthermore, special spatial planning is required for isolated archipelago territories—most notably the Bijagós archipelago—where submarine cable interconnection is infeasible. Electrification programs must deploy maritime logistics corridors, localized spare-parts depots, and climate-resilient solar-plus-storage mini-grids engineered specifically to withstand saline marine environments.
+### 4. Tariff Design and Payment Flexibility
+The affordability test uses a tariff of `{{TARIFF_PER_KWH}}` for the standard consumption package (source: {{TARIFF_SOURCE}}); `{{AFFORD_BASE}}%` of households meet the 5% threshold, falling to `{{AFFORD_P20}}%` if the tariff were 20% higher (rising to `{{AFFORD_M20}}%` if 20% lower). The tariff schedule recorded in the Calibration workbook shows that the lifeline block applies only up to `{{TARIFF_LIFELINE_KWH}}` kWh per month; consumption above it is billed on a different tariff. Because the standard package (about 30 kWh per month) lies above that threshold, the regulator may wish to review how the structure affects households near it. Among connected households, median monthly electricity spending is `{{GRID_MONTHLY_SPEND_MEDIAN}}` {{CURRENCY_CODE}} (Table 2.3).
 
-### 4. Tariff Structuring, Lifeline Protections & Payment Flexibility
-To protect low-income connected households from post-connection payment distress and voluntary self-disconnection, the regulatory framework must maintain progressive volumetric lifeline tariffs. With monthly household spending on metered grid electricity averaging `{{GRID_MONTHLY_SPEND_NAT}}` `{{CURRENCY_CODE}}` nationally (and a national median of approximately 8,000 `{{CURRENCY_CODE}}`), lifeline protections ensure that basic domestic electricity consumption remains affordable for vulnerable families. Because over 92% of connected households utilize prepaid meters—typically purchasing recharges in smaller increments averaging ~6,500 `{{CURRENCY_CODE}}`—utilities should expand digital payment integrations via mobile money, permitting micro-top-ups that align with irregular agricultural and informal cash flows while avoiding punitive reconnection fees.
+### 5. Clean Cooking
+Open fires and traditional stoves account for `{{THREESTONE_NAT}}%` of households' main stoves (open fire `{{STOVE_3STONE_N}}%`, traditional `{{STOVE_TRAD_N}}%`), improved stoves for `{{STOVE_ICS_N}}%`, and clean gas or electric stoves for `{{CLEAN_STOVE_NAT}}%`. Among households that purchase cooking fuel, spending is `{{FUEL_SHARE_Q1}}%` of total expenditure in the poorest quintile and `{{FUEL_SHARE_Q5}}%` in the richest (Table 5.1), so fuel costs weigh most on poorer households. Time spent cooking differs little between stove types (Table 3.2), so time savings should not be assumed as an argument for improved stoves. Estimates for clean gas and electric stoves rest on very few sampled households.
 
-### 5. Dual-Track Clean Cooking Transition & Health Impact Maximization
-National clean cooking strategy must follow a realistic dual-track trajectory that combines near-term scalable solutions with targeted modern energy leapfrogging. In rural areas, programs should aggressively scale the commercial distribution of high-efficiency Improved Cookstoves (ICS) to reduce firewood consumption and alleviate the `{{WOMEN_FUEL_WORKDAYS}}` full working days lost per woman each year to fuelwood collection. In urban centers, expanding LPG cylinder recirculation networks and small-cylinder retail depots can overcome lump-sum refill constraints. Concurrently, electric cooking pilots utilizing energy-efficient Electric Pressure Cookers (EPCs) should be introduced in high-reliability urban grid zones. Crucially, public health campaigns must educate consumers on the supra-linear health damage of stove stacking, emphasizing that maintaining open fires even 1–2 times weekly offsets >80% of health benefits due to non-linear PM2.5 exposure relationships.
+##### Table 5.1: Cooking Fuel Purchase and Spending by Expenditure Quintile
 
-### 6. Gender Parity & Women-Led Clean Energy Entrepreneurship
-Closing the gender energy access gap requires targeted interventions that address the formal credit constraints facing female heads of household (`{{CREDIT_ACCESS_FHH}}%` credit access vs. `{{CREDIT_ACCESS_MHH}}%` for male heads). Utilities and microfinance institutions should deploy on-bill financing, collateral-free credit lines, and subsidized connection vouchers specifically targeting vulnerable female-headed families. In parallel, because women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchasing decisions and manage domestic fuel utilization, women-led clean cookstove and solar retail networks should be supported through dedicated working capital facilities, technical training, and business development grants.
+| Expenditure quintile | Households (n) | Households buying fuel | Median annual spending, {{CURRENCY_CODE}} (buyers) | Share of total expenditure, mean (95% CI) |
+| :--- | :---: | :---: | :---: | :---: |
+{{TBL_FUEL_ROWS}}
 
-### 7. Energy Data Systems & Institutional Capacity Building
-Sustaining national electrification momentum requires modernizing institutional energy data infrastructure. Short-form Multi-Tier Framework survey modules should be integrated into regular household living standards surveys administered by the National Statistics Institute to continuously monitor multi-tier access, service quality, and voltage reliability. MTF survey microdata should also be paired with geospatial network models and satellite imagery to dynamically optimize technology boundaries between grid densification, grid extension, mini-grids, and off-grid solar. Finally, sector ministries and regulatory authorities must be equipped with analytical modeling tools to evaluate tariff designs, connection subsidy schemes, and utility performance benchmarks.
+### 6. Gender
+Female-headed households have `{{GENDER_ELEC_VERDICT}}` male-headed households in electricity access (`{{GENDER_ELEC_FHH}}%` vs. `{{GENDER_ELEC_MHH}}%`) and are `{{GENDER_CREDIT_VERDICT}}` them in credit access. The clearest difference is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling, compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads. Women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchase decisions, and adult women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per day collecting fuel. Programs on clean cooking and fuel time reduction should therefore reach women directly; recommendations based on a credit gap are not supported by the data.
+
+### 7. Data Systems
+Short MTF modules could be integrated into the national statistics office's regular household surveys to monitor tiers over time. Survey microdata can be combined with network and geospatial data to compare grid densification, grid extension, mini-grids and off-grid solar for unserved areas.
 
 ---
 
 ## TECHNICAL ANNEXES
 
+<!-- lint:allow-literals: MTF framework definitions (published reference thresholds) -->
 ### Annex 1: Multi-Tier Framework Reference Matrices
 
 #### Table A1.1: Multi-Tier Framework for Measuring Access to Electricity
@@ -883,11 +855,22 @@ Sustaining national electrification momentum requires modernizing institutional 
 
 ---
 
+<!-- lint:end -->
 ### Annex 2: Survey Sampling Methodology & Primary Sampling Units
 
-The {{SURVEY_YEAR}} MTF Household Survey in {{COUNTRY_NAME}} utilized a two-stage stratified cluster sampling design engineered to provide representative estimates for the national population as well as urban and rural domains across all `{{ADMIN1_COUNT}}` administrative `{{ADMIN1_UNIT_LABEL_PLURAL}}`.
+{{SAMPLING_ANNEX}}
 
-Sampling stratification divided the national territory into `{{STRATA_COUNT}}` explicit strata. Within each stratum, Primary Sampling Units (PSUs / EAs) were selected with Probability Proportional to Size (PPS). In each selected EA, a full field listing of all residential structures and households was conducted prior to sample selection. Households were then drawn via systematic equal-probability sampling from the listing register. Individual calibrated household weights (`hh_wt`) were calculated to adjust for selection probabilities, non-response, and post-stratification census alignment.
+---
+
+### Annex 2b: Electricity Access by {{ADMIN1_UNIT_LABEL}} (Indicative)
+
+The survey was designed to give estimates for urban and rural strata, not for individual {{ADMIN1_UNIT_LABEL_PLURAL}}. Table A2.1 therefore reports {{ADMIN1_UNIT_LABEL}}-level electricity access (Tier 1 or above) for reference only. A {{ADMIN1_UNIT_LABEL}} is marked "Indicative only" if it has fewer than 30 sampled households, fewer than 5 enumeration areas, or a coefficient of variation above 30%; `{{ADMIN1_RELIABLE_N}}` of `{{ADMIN1_TOTAL_N}}` meet the criteria. Differences between {{ADMIN1_UNIT_LABEL_PLURAL}} should not be inferred from these estimates when the confidence intervals overlap.
+
+##### Table A2.1: Electricity Access (Tier 1+) by {{ADMIN1_UNIT_LABEL}}
+
+| {{ADMIN1_UNIT_LABEL}} | Households (n) | EAs (n) | Access (%) | 95% CI | Reliability |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+{{TBL_ADMIN1_ROWS}}
 
 ---
 
@@ -939,6 +922,7 @@ The following publication-grade charts summarize the complete empirical diagnost
 
 ---
 
+<!-- lint:allow-literals: ISO/IWA cookstove performance standards (published reference values) -->
 ### Annex 4: Standard Cookstove Typology, Efficiency Standards, and ISO Performance Targets
 
 The International Organization for Standardization (ISO) established technical standard ISO 19867-1 and Voluntary Performance Targets (VPT) for cookstoves, classifying cooking technologies across six tiers (Tier 0 to Tier 5) based on laboratory and field testing:
@@ -950,6 +934,7 @@ The International Organization for Standardization (ISO) established technical s
 
 ---
 
+<!-- lint:end -->
 ### REFERENCES & CORE PUBLICATIONS
 
 * **Bhatia, Mikul, and Nicolina Angelou.** 2015. *Beyond Connections: Energy Access Redefined.* ESMAP Technical Report 008/15. Washington, DC: World Bank Group.

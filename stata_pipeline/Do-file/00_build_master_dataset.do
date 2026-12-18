@@ -159,6 +159,16 @@
 		exit 111
 	}
 	capture drop psu_id
+	* Normalise PSU code spelling (606004017 vs 0606004017 = same EA): zero-pad digit-only string codes
+	capture confirm string variable $psu_var
+	if !_rc {
+		replace $psu_var = strtrim($psu_var)
+		quietly gen _psulen = length($psu_var)
+		quietly summarize _psulen
+		local _w = r(max)
+		replace $psu_var = substr("0000000000000000", 1, `_w' - length($psu_var)) + $psu_var if regexm($psu_var, "^[0-9]+$") & length($psu_var) < `_w'
+		drop _psulen
+	}
 	egen psu_id = group($psu_var)
 	char _dta[psu_var] "$psu_var"
 	quietly summarize psu_id

@@ -606,7 +606,17 @@ class MTFMasterBuilder:
             edu_col = "SEC_A1_Q8" if "SEC_A1_Q8" in heads.columns else "SEC_B_Q05"
             lbl = self._label_text(f_path, edu_col, df_raw.index)
             edu_tier = pd.Series(np.nan, index=heads.index)
-            if lbl is not None:
+            _emap = (self.config.get("harmonization") or {}).get("education_mapping")
+            if _emap and edu_col == "SEC_A1_Q8":
+                # Config-driven mapping (country_config.yaml harmonization.education_mapping); codes not listed stay missing.
+                for _tier, _key in enumerate(["none", "primary", "secondary", "higher"]):
+                    edu_tier[pd.to_numeric(edu_raw, errors="coerce").isin([float(x) for x in (_emap.get(_key) or [])])] = float(_tier)
+                if "SEC_A1_Q7" in heads.columns:   # "ever attended school?" = 0 -> none
+                    edu_tier[pd.to_numeric(heads["SEC_A1_Q7"], errors="coerce") == 0] = 0.0
+                _unk = edu_raw[edu_tier.isna() & edu_raw.notna()].unique().tolist()
+                if _unk:
+                    print(f"  [WARN] education codes not in education_mapping (left unclassified): {_unk}")
+            elif lbl is not None:
                 edu_tier = self._classify_education(lbl.loc[heads.index])
                 if "SEC_A1_Q7" in heads.columns:   # "ever attended school?" -> No means no education
                     q7l = self._label_text(f_path, "SEC_A1_Q7", df_raw.index)
@@ -683,6 +693,17 @@ class MTFMasterBuilder:
                 ea_col = self.config.get("psu_var")
                 if not ea_col or ea_col not in df.columns:
                     raise ValueError(f"psu_var '{ea_col}' (country_config.yaml) not found in the data: cannot define sampling units.")
+                # Normalise code spelling (e.g. 606004017 vs 0606004017 = same EA): digit-only string codes are
+                # left-padded with zeros to the longest code; reported in the run log.
+                _raw = df[ea_col]
+                if pd.api.types.is_string_dtype(_raw) or _raw.dtype == object:
+                    _s = _raw.astype("string").str.strip()
+                    if _s.dropna().str.fullmatch(r"\d+").all():
+                        _w = int(_s.str.len().max())
+                        _n0 = _s.nunique()
+                        df[ea_col] = _s.str.zfill(_w)
+                        if df[ea_col].nunique() != _n0:
+                            print(f"    [!] PSU codes normalised: {_n0} -> {df[ea_col].nunique()} distinct (zero-padding differences)")
                 unique_psus = sorted(df[ea_col].dropna().unique())
                 psu_df = pd.DataFrame({ea_col: unique_psus, "psu_id": range(1, len(unique_psus) + 1)})
                 df = df.merge(psu_df, on=ea_col, how="left")
@@ -715,7 +736,12 @@ class MTFMasterBuilder:
                 pv = self.config.get("psu_var")
                 if not pv or pv not in admin.columns:
                     raise ValueError(f"psu_var '{pv}' (country_config.yaml) not found in admin_info: cannot define sampling units.")
-                admin["psu_id"] = admin[pv]
+                _s = admin[pv].astype("string").str.strip()
+                if _s.dropna().str.fullmatch(r"\d+").all():   # same EA spelled with/without leading zeros
+                    _n0 = _s.nunique(); _s = _s.str.zfill(int(_s.str.len().max()))
+                    if _s.nunique() != _n0:
+                        print(f"    [!] PSU codes normalised: {_n0} -> {_s.nunique()} distinct (zero-padding differences)")
+                admin["psu_id"] = _s
 
             # Urban/Rural Locality: 1=Urban, 2=Rural
             if "loc_urban_rural" not in admin.columns:
@@ -1156,6 +1182,37 @@ class MTFMasterBuilder:
 
         return df
 
+    def _cooking_hours(self, df: pd.DataFrame, cmap: dict) -> pd.DataFrame:
+        """Weekly cooking hours by stove group (open fire 1, traditional 2, ICS 3, clean gas 4, clean electric 5).
+        Per stove: (Q21 + Q22a + Q22b + Q22c) / 60 x Q19. Negative values are missing-value codes (e.g. -888): treated as missing.
+        One value per household and group (sum over its stoves of that group); missing where the household has no stove with valid time in the group."""
+        f_stoves = self._resolve_file("cookstoves")
+        if not f_stoves or not cmap:
+            return df
+        st = self._normalize_id(pd.read_stata(f_stoves, convert_categoricals=False))
+        if "cookstoves__id" in st.columns:
+            st = st[st["cookstoves__id"].notna()].copy()
+        if "SEC_G_Q03" in st.columns:
+            st = st[~st["SEC_G_Q03"].isin(["Does not cook", "microwave oven"])]
+        if "SEC_G_Q05_oth" in st.columns:
+            st = self._apply_excel_recodes(st, "SEC_G_Q05", "SEC_G_Q05_oth")
+        need = ["SEC_G_Q19", "SEC_G_Q21", "SEC_G_Q22a", "SEC_G_Q22b", "SEC_G_Q22c"]
+        if not all(c in st.columns for c in need):
+            return df
+        for c in need:
+            st[c] = pd.to_numeric(st[c], errors="coerce").where(lambda x: x >= 0)
+        mins = st[["SEC_G_Q21", "SEC_G_Q22a", "SEC_G_Q22b", "SEC_G_Q22c"]].sum(axis=1, min_count=1)
+        st["_wk"] = mins / 60.0 * st["SEC_G_Q19"]
+        st["_grp"] = pd.to_numeric(st["SEC_G_Q05"], errors="coerce").map(cmap)
+        names = {1: "hr_3stone_hh", 2: "hr_trad_hh", 3: "hr_ics_hh", 4: "hr_lpg_hh", 5: "hr_elec_hh"}
+        out = {}
+        for g, col in names.items():
+            sub = st[(st["_grp"] == g) & st["_wk"].notna()]
+            out[col] = sub.groupby("interview__id")["_wk"].sum()
+        hrs = pd.DataFrame(out).reset_index()
+        df = df.drop(columns=[c for c in names.values() if c in df.columns]).merge(hrs, on="interview__id", how="left")
+        return df
+
     def _process_cooking_tiers(self, df_base: pd.DataFrame) -> pd.DataFrame:
         """Matches main cookstove and computes full 6 MECS Cooking Attributes and Tier Aggregates."""
         df = df_base.copy()
@@ -1282,6 +1339,16 @@ class MTFMasterBuilder:
 
         df["mainstove"] = mainstove
         df["electricstove"] = (mainstove == 5).astype(int)
+        # Workbook-driven stove group (Cookstove_Typology.stove_group), same numbering as the Stata stove_group_map:
+        # 1 open_fire, 2 traditional, 3 ics, 4 clean_gas, 5 clean_electric. No hard-coded code lists.
+        if getattr(self, "cookstove_typology", None):
+            _gnum = {"open_fire": 1, "traditional": 2, "ics": 3, "clean_gas": 4, "clean_electric": 5, "clean_solar": 6}
+            _cmap = {c: _gnum[i["stove_group"].strip().lower()] for c, i in self.cookstove_typology.items()
+                     if str(i.get("stove_group", "")).strip().lower() in _gnum}
+            if _cmap:
+                _sg = pd.to_numeric(stype, errors="coerce").map(_cmap)
+                df["stove_group_num"] = _sg
+                df = self._cooking_hours(df, _cmap)
 
         # 2. cs_emit_tier (ISO emission tier)
         cs_emit = pd.Series(np.nan, index=df.index)

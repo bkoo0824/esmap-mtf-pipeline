@@ -270,7 +270,11 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
                     lab = pd.io.stata.StataReader(str(adm)).variable_labels().get(pv, "")
                 except Exception:
                     lab = ""
-                A("OK", "psu_var", f"{pv} ('{lab}'): {d[pv].nunique()} PSUs. Confirm this is the enumeration-area code.")
+                _raw_n = d[pv].nunique(); _s = d[pv].astype("string").str.strip(); _n = _raw_n
+                if _s.dropna().str.fullmatch(r"\d+").all():
+                    _n = int(_s.str.zfill(int(_s.str.len().max())).nunique())
+                _note = f" (raw {_raw_n}; codes differing only by leading zeros are merged)" if _n != _raw_n else ""
+                A("OK", "psu_var", f"{pv} ('{lab}'): {_n} PSUs{_note}. Confirm this is the enumeration-area code.")
             if "SEC_A_Q01" not in d.columns:
                 A("WARN", "admin_info", "region variable SEC_A_Q01 not found: regional tables will be unavailable")
         except Exception as exc:
@@ -484,7 +488,37 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
     if rc != 0:
         print(f"✗ visualize.py failed (exit {rc})"); return rc
     extra = ctx.out_dir / "report_config_tokens.json"
-    extra.write_text(json.dumps({"{{SURVEY_YEAR}}": ctx.cfg.get("survey_year"), "{{CURRENCY_CODE}}": ctx.cfg.get("currency")}, indent=2), encoding="utf-8")
+    extra_tokens = {"{{SURVEY_YEAR}}": ctx.cfg.get("survey_year"), "{{CURRENCY_CODE}}": ctx.cfg.get("currency")}
+    for _k, _t in (("admin1_unit_label", "{{ADMIN1_UNIT_LABEL}}"), ("admin1_unit_label_plural", "{{ADMIN1_UNIT_LABEL_PLURAL}}")):
+        if ctx.cfg.get(_k):
+            extra_tokens[_t] = ctx.cfg[_k]
+    # Tokens for analyses beyond the base engine (computed from the Python master only; no external values)
+    try:
+        import pandas as _pd
+        import mtf_extras
+        _master = ctx.py_master_dta if hasattr(ctx, "py_master_dta") else (ctx.dir / "Data" / "py_master" / ctx.cfg["master_dta"])
+        if Path(_master).exists():
+            _df = _pd.read_stata(_master, convert_categoricals=False).copy()
+            extra_tokens.update(mtf_extras.build_tokens(_df, float(ctx.cfg.get("usd_rate", 0)) or float("nan"), ctx.cfg.get("currency", "")))
+            extra_tokens.update(mtf_extras.binding_tokens(_df))
+            extra_tokens.update(mtf_extras.cooking_tokens(_df))
+            extra_tokens.update(mtf_extras.gender_tokens(_df))
+            extra_tokens.update(mtf_extras.county_annex_tokens(_df, ctx.cfg.get("admin1_labels")))
+            try:
+                extra_tokens.update(mtf_extras.stove_table_tokens(_df, ctx.workbook))
+            except Exception as _se:
+                print(f"  [!] stove table skipped: {_se}")
+            try:
+                extra_tokens.update(mtf_extras.tariff_tokens(_df, ctx.workbook, ctx.iso3, float(ctx.cfg.get("usd_rate", 0)) or float("nan")))
+            except Exception as _te:
+                print(f"  [!] tariff tokens skipped: {_te}")
+            extra_tokens.update(mtf_extras.sampling_tokens(_df, ctx.dir / "config" / "report_text"))
+            print(f"  extras: {len(extra_tokens)} tokens computed from {Path(_master).name}")
+        else:
+            print(f"  [!] extras skipped: {_master} not found (run `build`)")
+    except Exception as _e:  # never silent
+        print(f"  [!] extras failed: {_e}")
+    extra.write_text(json.dumps(extra_tokens, indent=2), encoding="utf-8")
     rc = subprocess.run([py, str(SUITE / "inject_report.py"), "--base-dir", str(ctx.dir), "--country", ctx.country,
                          "--json", str(json_p), "--template", str(template), "--no-companion", "--extra-json", str(extra)] + (["--strict"] if strict else []),
                         cwd=ctx.dir, env=_env()).returncode
@@ -494,6 +528,79 @@ def cmd_report(ctx: Ctx, source: str, strict=False, require_approval=False) -> i
                                     "workbook_sha256": wb_hash})
     print(f"✓ Report built from the {source} results. QA files: Output/QA_chart_status.csv, Output/QA_missing_indicators.csv")
     return 0
+
+
+# ───────────────────────── report lint (template + rendered report) ─────────────────────────
+OTHER_COUNTRY_TERMS = ["Guinea-Bissau", "Bijag", "Namibia", "Nigeria", "Mozambique", "Mali ", "Gambia", "Bissau",
+                       "Instituto Nacional de Estat", "NamPower", "Eletricidade"]
+LEFTOVER_MARKERS = ["COORDINATOR ACTION", "ACTION REQUIRED", "AUTO-GENERATED", "TODO", "TBD", "[PLACEHOLDER"]
+_NUM_PAT = None
+
+
+def _lint_literal_numbers(text: str):
+    """Numbers typed directly in the prose (not produced by a {{TOKEN}}). Returns [(line_no, snippet)]."""
+    import re
+    global _NUM_PAT
+    if _NUM_PAT is None:
+        _NUM_PAT = re.compile(r"(?<![\w.])(?:[<>~≈≥≤]?\s?[US$]*\d[\d,]*\.?\d*\s?(?:%|pp|percentage points|kWh|LRD|USD|US\$|hours?|minutes?|households|million|billion)|\d+\.\d+)(?![\w])")
+    out, in_comment, in_code, allow = [], False, False, False
+    for i, line in enumerate(text.splitlines(), 1):
+        if "lint:end" in line: allow = False; continue
+        if "lint:allow-literals" in line: allow = True; continue
+        if allow: continue
+        if "<!--" in line: in_comment = True
+        if in_comment:
+            if "-->" in line: in_comment = False
+            continue
+        if line.strip().startswith("```"): in_code = not in_code; continue
+        if in_code or line.lstrip().startswith("#") or line.lstrip().startswith("!["): continue
+        t = re.sub(r"\{\{[^}]*\}\}", " ", line)                              # tokens
+        t = re.sub(r"(?i)\b(table|figure|fig\.|box|chapter|section|annex|appendix)\s+[A-Z]?\d+(\.\d+)*[A-Z]?", " ", t)
+        t = re.sub(r"\b(19|20)\d\d\b", " ", t)                                 # years
+        t = re.sub(r"\bTier\s*\d(\s*[-–]\s*\d)?", " ", t)                      # tier labels
+        t = re.sub(r"\b\d+(\.\d+)*\.\s", " ", t)                              # list/section numbers
+        t = re.sub(r"\bSDG\s*\d+(\.\d+)*", " ", t)
+        for m in _NUM_PAT.finditer(t):
+            out.append((i, m.group(0).strip() + "  |  " + line.strip()[:110]))
+    return out
+
+
+def cmd_lint_report(ctx: Ctx, target: str = "template", extra_terms=None) -> int:
+    """Refuse templates/reports that carry typed-in numbers, other-country text, or unfilled placeholders."""
+    import re
+    ctx.load_cfg()
+    paths = {"template": SUITE / "MTF_Report_Template.md", "report": ctx.out_dir / f"MTF_{ctx.country}_Report.md"}
+    p = paths[target]
+    if not p.exists():
+        print(f"✗ {p} not found"); return 1
+    text = p.read_text(encoding="utf-8")
+    own = ctx.country.lower()
+    terms = [t for t in OTHER_COUNTRY_TERMS if own not in t.lower()] + list(extra_terms or []) + list(ctx.cfg.get("lint_forbidden_terms", []) or [])
+    errs, warns = [], []
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S) if target == "template" else text
+    for i, line in enumerate(text.splitlines(), 1):
+        for t in terms:
+            if t.lower() in line.lower(): errs.append((i, f"other-country/forbidden text '{t}'"))
+        for m in LEFTOVER_MARKERS:
+            if m in line and not (target == "template" and line.strip().startswith(("<!--", "-->", "{{")) and False):
+                errs.append((i, f"leftover marker '{m}'"))
+    if target == "report":
+        _nc = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+        for i, line in enumerate(_nc.splitlines(), 1):
+            for tok in re.findall(r"\{\{[^}]*\}\}", line): errs.append((i, f"unfilled placeholder {tok}"))
+            if re.search(r"\bnan\b|\binf\b|None%|\bN/A%", line): errs.append((i, "nan/inf/None value in text"))
+    else:
+        for i, snip in _lint_literal_numbers(text): errs.append((i, f"typed-in number: {snip}"))
+    seen = set(); 
+    print(f"lint-report ({target}): {p.name}")
+    for ln, msg in errs:
+        if (ln, msg) in seen: continue
+        seen.add((ln, msg)); print(f"  line {ln}: {msg}")
+    print(f"{'✗' if errs else '✓'} {len(seen)} issue(s)")
+    (ctx.out_dir / f"lint_{target}.csv").parent.mkdir(parents=True, exist_ok=True)
+    with open(ctx.out_dir / f"lint_{target}.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f); w.writerow(["line", "issue"]); [w.writerow(r) for r in sorted(seen)]
+    return 1 if errs else 0
 
 
 def cmd_run(ctx: Ctx, source: str, strict: bool, require_approval: bool) -> int:
@@ -524,6 +631,7 @@ def main():
     p = sub.add_parser("parity"); p.add_argument("--tolerance", type=float, default=TOL)
     r = sub.add_parser("report"); r.add_argument("--source", choices=["python", "stata"], required=True)
     r.add_argument("--strict", action="store_true"); r.add_argument("--require-approval", action="store_true")
+    lr = sub.add_parser("lint-report"); lr.add_argument("--target", choices=["template", "report"], default="template")
     u = sub.add_parser("run"); u.add_argument("--source", choices=["python", "stata"], default="python")
     u.add_argument("--strict", action="store_true"); u.add_argument("--require-approval", action="store_true")
     args = ap.parse_args()
@@ -543,6 +651,8 @@ def main():
         rc = cmd_parity(ctx, args.tolerance)
     elif args.cmd == "report":
         rc = cmd_report(ctx, args.source, args.strict, args.require_approval)
+    elif args.cmd == "lint-report":
+        rc = cmd_lint_report(ctx, args.target)
     else:
         rc = cmd_run(ctx, args.source, args.strict, args.require_approval)
     sys.exit(rc)
