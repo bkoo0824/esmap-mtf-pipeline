@@ -309,7 +309,7 @@ def load_values(
         clean_key = k.strip("{} ")
         placeholder = f"{{{{{clean_key}}}}}"
         # Format numbers: integer for year/counts, 1 decimal place for percentages/rates
-        if clean_key in {"SURVEY_YEAR", "ADMIN1_COUNT", "STRATA_COUNT", "SAMPLE_SIZE", "GRID_EXP_N", "APPLIANCE_N", "REG_N", "BINDING_N", "PSU_COUNT", "CLEAN_OWNER_N", "STACK_AMONG_OWNERS_N", "ADMIN1_RELIABLE_N", "ADMIN1_TOTAL_N"}:
+        if clean_key in {"SURVEY_YEAR", "ADMIN1_COUNT", "STRATA_COUNT", "SAMPLE_SIZE", "GRID_EXP_N", "APPLIANCE_N", "REG_N", "BINDING_N", "PSU_COUNT", "CLEAN_OWNER_N", "STACK_AMONG_OWNERS_N", "ADMIN1_RELIABLE_N", "ADMIN1_TOTAL_N", "STOVE_ELEC_HH_N", "CLEAN_OWNER_N", "STACK_AMONG_OWNERS_N"}:
             try:
                 values[placeholder] = str(int(round(float(v))))
                 continue

@@ -275,7 +275,6 @@ Special recognition is extended to the thousands of surveyed households across u
 | **IDA** | International Development Association (World Bank) |
 | **IEC** | International Electrotechnical Commission |
 | **IEA** | International Energy Agency |
-| **LISGIS** | Liberia Institute of Statistics and Geo-Information Services |
 | **ISO** | International Organization for Standardization |
 | **kWh** | Kilowatt-hour |
 | **LED** | Light-Emitting Diode |
@@ -711,7 +710,7 @@ As illustrated in the contingent valuation demand curves in Figure 11, household
 *Figure 11: Comparative cumulative willingness-to-pay demand curves for improved and clean cookstoves across payment modalities and subsidy benchmarks.*
 
 #### Strategic e-Cooking Transition Pathway
-Survey microdata confirm that electric cooking currently represents an aspirational rather than prevalent practice: fewer than 0.2% of households (<7 sample households nationally) cook with electricity (`{{STOVE_ELEC_N}}%`). Even among grid-connected households, electric stove uptake stands at only `{{ELEC_STOVE_GRID_NAT}}%` nationwide (`{{ELEC_STOVE_GRID_URB}}%` in urban areas vs. `{{ELEC_STOVE_GRID_RUR}}%` in rural areas). Consequently, national clean cooking strategy must follow a realistic dual-track trajectory:
+Survey microdata show that `{{STOVE_ELEC_N}}%` of households (`{{STOVE_ELEC_HH_N}}` sample households) cook mainly with electricity. Even among grid-connected households, electric stove uptake stands at only `{{ELEC_STOVE_GRID_NAT}}%` nationwide (`{{ELEC_STOVE_GRID_URB}}%` in urban areas vs. `{{ELEC_STOVE_GRID_RUR}}%` in rural areas). Consequently, national clean cooking strategy must follow a realistic dual-track trajectory:
 1. **Near-Term Scalable Focus:** Aggressively scale commercial distribution of high-efficiency Improved Biomass Cookstoves (ICS) in rural areas and expand LPG cylinder recirculation networks in urban centers.
 2. **Aspirational Leapfrogging Pillar (e-Cooking):** Introduce targeted electric cooking pilots in high-reliability urban grid zones (Tier 4–5 customers) utilizing energy-efficient appliances such as Electric Pressure Cookers (EPCs), which consume 70–80% less electricity than conventional electric hotplates.
 
@@ -767,15 +766,15 @@ Cookstove purchase decisions are reported as made primarily by female household 
 
 ---
 
-### 4.3 Home Production, Time Poverty, and Labor Supply Release (Dinkelman 2011 Model)
+### 4.3 Home Production, Time Poverty, and Labor Supply Release
 
-In seminal econometric work on the employment effects of infrastructure expansion, Taryn Dinkelman (2011, American Economic Review) established that rural electrification alters household time allocation through a home production channel: by substituting modern energy for labor-intensive domestic chores, electrification reduces the time women must allocate to home production, thereby releasing female labor supply for market-oriented employment. In subsequent research, Dinkelman et al. (2024) demonstrate that long-run access to modern household infrastructure permanently shifts women's lifetime labor market trajectories out of unpaid domestic labor and into productive non-farm enterprises.
+Time spent on cooking and on collecting fuel cannot be used for paid work, study or rest, and in many households this time falls mainly on women. This section therefore uses the time-use data of the survey to show how much time adult women and men spend on these tasks.
 
-Time-use data from the {{SURVEY_YEAR}} MTF survey in {{COUNTRY_NAME}} provide empirical verification of this home production burden. Adult women spend an average of `{{WOMEN_COOK_TIME}}` minutes per day preparing meals, compared to `{{MEN_COOK_TIME}}` minutes for adult men.
+Time-use data from the {{SURVEY_YEAR}} MTF survey in {{COUNTRY_NAME}} show how this time is shared between women and men. Adult women spend an average of `{{WOMEN_COOK_TIME}}` minutes per day preparing meals, compared to `{{MEN_COOK_TIME}}` minutes for adult men.
 
 In addition to cooking, adult women bear the primary responsibility for fuelwood collection and preparation. with trip times and frequencies as recorded in the survey. Annualized across 365 calendar days, women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per calendar day collecting firewood (compared to `{{MEN_FUEL_TIME}}` minutes for adult men), equivalent to `{{WOMEN_FUEL_WORKDAYS}}` eight-hour working days per woman per year spent on fuel gathering. Together with cooking (`{{WOMEN_COOK_TIME}}` minutes per day), the time women spend on cooking and fuel gathering is the sum of the two averages.
 
-The survey does not measure how freed-up time would be used; the link between cleaner cooking and women's employment cited above comes from the literature, not from this survey.
+The survey measures the time spent on these tasks; it does not measure how time saved would be used.
 
 Figure 13 illustrates the intra-household time-use burden for meal preparation and firewood collection across adult women and men.
 
@@ -819,7 +818,7 @@ Open fires and traditional stoves account for `{{THREESTONE_NAT}}%` of household
 {{TBL_FUEL_ROWS}}
 
 ### 6. Gender
-Female-headed households have `{{GENDER_ELEC_VERDICT}}` male-headed households in electricity access (`{{GENDER_ELEC_FHH}}%` vs. `{{GENDER_ELEC_MHH}}%`) and are `{{GENDER_CREDIT_VERDICT}}` them in credit access from any source (from formal institutions: `{{GENDER_CREDIT_FORMAL_VERDICT}}`). The clearest difference is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling, compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads. Women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchase decisions, and adult women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per day collecting fuel. Programs on clean cooking and fuel time reduction should therefore reach women directly; recommendations based on a credit gap are not supported by the data.
+Female-headed households have `{{GENDER_ELEC_VERDICT}}` male-headed households in electricity access (`{{GENDER_ELEC_FHH}}%` vs. `{{GENDER_ELEC_MHH}}%`) and are `{{GENDER_CREDIT_VERDICT}}` them in credit access from any source (from formal institutions: `{{GENDER_CREDIT_FORMAL_VERDICT}}`). The clearest difference is education: `{{GENDER_EDUC_NONE_FHH}}%` of female heads have no formal schooling, compared with `{{GENDER_EDUC_NONE_MHH}}%` of male heads. Women make `{{COOK_DEC_FEMALE_NAT}}%` of cookstove purchase decisions, and adult women spend an average of `{{WOMEN_FUEL_TIME}}` minutes per day collecting fuel. Programs on clean cooking and fuel time reduction should therefore reach women directly.
 
 ### 7. Data Systems
 Short MTF modules could be integrated into the national statistics office's regular household surveys to monitor tiers over time. Survey microdata can be combined with network and geospatial data to compare grid densification, grid extension, mini-grids and off-grid solar for unserved areas.
@@ -942,8 +941,6 @@ The International Organization for Standardization (ISO) established technical s
 
 * **Bhatia, Mikul, and Nicolina Angelou.** 2015. *Beyond Connections: Energy Access Redefined.* ESMAP Technical Report 008/15. Washington, DC: World Bank Group.
 * **Burnett, Richard, et al.** 2014. "An Integrated Risk Function for Estimating the Global Burden of Disease Attributable to Ambient and Household Fine Particulate Matter Exposure." *Environmental Health Perspectives* 122 (4): 397–403.
-* **Dinkelman, Taryn.** 2011. "The Effects of Rural Electrification on Employment: New Evidence from South Africa." *American Economic Review* 101 (7): 3078–3108.
-* **Dinkelman, Taryn, et al.** 2024. "Infrastructure Investments and the Long-Run Trajectory of Female Labor Supply in Developing Economies." *Journal of Development Economics* (forthcoming).
 * **ESMAP.** 2020. *The State of Access to Modern Energy Cooking Services.* Washington, DC: World Bank Group.
 * **IEA, IRENA, UNSD, World Bank, and WHO.** 2024. *Tracking SDG 7: The Energy Progress Report 2024.* Washington, DC: World Bank.
 * **International Organization for Standardization (ISO).** 2018. *Clean cookstoves and clean cooking solutions — Harmonized laboratory test protocols — Part 1: Standard test sequence for emissions and performance, safety and durability.* ISO 19867-1:2018. Geneva: ISO.

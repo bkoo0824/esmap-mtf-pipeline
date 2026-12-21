@@ -325,6 +325,9 @@ def cooking_tokens(df):
         flag = " †" if (n < 30 or npsu < 5) else ""
         rows.append(f"| {lab}{flag} | {n} | {_f(e)} ({_f(e - Z * se)}–{_f(e + Z * se)}) | {_f(e * 60 / 7, 0)} |")
     t["{{TBL_COOK_TIME_ROWS}}"] = "\n".join(rows)
+    # Unweighted number of sample households whose main stove is electric (mainstove == 5, as in the Stata and Python shares)
+    if "mainstove" in df.columns:
+        t["{{STOVE_ELEC_HH_N}}"] = str(int((pd.to_numeric(df["mainstove"], errors="coerce") == 5).sum()))
     if "clean_stove" in df.columns:
         o = df[df["clean_stove"] == 1]
         t["{{CLEAN_OWNER_N}}"] = str(len(o))
