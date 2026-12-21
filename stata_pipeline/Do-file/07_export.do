@@ -363,8 +363,7 @@
 		local gi = cond("`g'" == "SHS", 1, 2)
 		quietly count if solar_grp == `gi'
 		scalar json_SOLAR_`g'_N = r(N)
-		capture svy, subpop(if solar_grp == `gi'): mean sg_t0 sg_t1 sg_t2 sg_t3 sg_t4 sg_t5 sg_t2plus elc_aggr_tier ///
-			has_lights has_charger has_radio has_tv has_fridge
+		capture svy, subpop(if solar_grp == `gi'): mean sg_t0 sg_t1 sg_t2 sg_t3 sg_t4 sg_t5 sg_t2plus elc_aggr_tier
 		if !_rc {
 			matrix SGB = e(b)
 			forvalues k = 0/5 {
@@ -373,13 +372,15 @@
 			}
 			scalar json_SOLAR_`g'_T2PLUS    = SGB[1,7] * 100
 			scalar json_SOLAR_`g'_TIER_MEAN = SGB[1,8]
-			scalar json_SOLAR_`g'_HAS_LIGHTS  = SGB[1,9]  * 100
-			scalar json_SOLAR_`g'_HAS_CHARGER = SGB[1,10] * 100
-			scalar json_SOLAR_`g'_HAS_RADIO   = SGB[1,11] * 100
-			scalar json_SOLAR_`g'_HAS_TV      = SGB[1,12] * 100
-			scalar json_SOLAR_`g'_HAS_FRIDGE  = SGB[1,13] * 100
 		}
-		else di as error " NOTE: no observations for solar group `g': SOLAR_`g'_* not exported."
+		else di as error " NOTE: no observations for solar group `g': SOLAR_`g'_T* not exported."
+		foreach _ap in lights charger radio tv fridge {
+			local _AP = upper("`_ap'")
+			capture svy, subpop(if solar_grp == `gi'): mean has_`_ap'
+			if !_rc {
+				scalar json_SOLAR_`g'_HAS_`_AP' = e(b)[1,1] * 100
+			}
+		}
 	}
 
 	* Outage frequency for grid HHs
