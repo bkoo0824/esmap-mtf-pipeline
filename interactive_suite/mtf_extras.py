@@ -274,13 +274,15 @@ def sampling_tokens(df, text_dir=None):
     t = {"{{PSU_COUNT}}": str(int(df["psu_id"].nunique())), "{{WEIGHT_SUM_HH}}": f"{round(float(df['hh_wt'].sum()), -3):,.0f}"}
     t["{{SAMPLE_SIZE}}"] = f"{len(df):,}"
     if text_dir and Path(text_dir).exists():
-        for name, key in (("sampling_summary.md", "SAMPLING_SUMMARY"), ("sampling_annex.md", "SAMPLING_ANNEX")):
+        for name, key in (("sampling_summary.md", "SAMPLING_SUMMARY"), ("sampling_annex.md", "SAMPLING_ANNEX"), ("country_context.md", "COUNTRY_CONTEXT")):
             f = Path(text_dir) / name
             if f.exists():
                 txt = f.read_text(encoding="utf-8").strip()
                 for k, v in t.items():
                     txt = txt.replace(k, v)
                 t["{{" + key + "}}"] = txt
+    # Country context is optional: without config/report_text/country_context.md section 1.1 keeps only the generic text.
+    t.setdefault("{{COUNTRY_CONTEXT}}", "")
     return t
 
 
