@@ -595,7 +595,7 @@ def cmd_lint_report(ctx: Ctx, target: str = "template", extra_terms=None) -> int
         print(f"✗ {p} not found"); return 1
     text = p.read_text(encoding="utf-8")
     own = ctx.country.lower()
-    terms = [t for t in OTHER_COUNTRY_TERMS if own not in t.lower()] + list(extra_terms or []) + list(ctx.cfg.get("lint_forbidden_terms", []) or [])
+    terms = [t for t in OTHER_COUNTRY_TERMS if own not in t.lower() and t.lower().strip() not in own] + list(extra_terms or []) + list(ctx.cfg.get("lint_forbidden_terms", []) or [])
     errs, warns = [], []
     body = re.sub(r"<!--.*?-->", "", text, flags=re.S) if target == "template" else text
     for i, line in enumerate(text.splitlines(), 1):
