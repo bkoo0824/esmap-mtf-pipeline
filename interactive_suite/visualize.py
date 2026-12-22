@@ -1415,8 +1415,8 @@ def chart_stove_stacking_matrix():
         trad_only = max(0.0, float(trad_only_raw))
         other_share = max(0.0, 100.0 - trad_only - stacking_share - clean_only)
     else:
-        trad_only = max(0.0, 100.0 - stacking_share - clean_only)
-        other_share = 0.0
+        trad_only = 0.0
+        other_share = max(0.0, 100.0 - stacking_share - clean_only)
     labels1 = ["Traditional Only (Firewood / Biomass)", "Multi-Stove Stacking (Biomass + Charcoal/LPG)", "Clean Fuel Only (LPG / Electric)", "Other / missing"]
     shares1 = [trad_only, stacking_share, clean_only, other_share]
     colors1 = ["#D9534F", WB_AMBER, "#27AE60", "#95A5A6"]
