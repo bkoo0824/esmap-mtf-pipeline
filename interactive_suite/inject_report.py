@@ -547,6 +547,29 @@ def inject_markdown(
         return {"success": False, "replaced": 0, "charts_replaced": 0, "unfilled": []}
 
     text = template_path.read_text(encoding="utf-8")
+    # Conditional Section 3.3 text when clean-stove owner sample is too small (work-laptop_99/101)
+    _owner_raw = values.get("{{CLEAN_OWNER_N}}") or values.get("CLEAN_OWNER_N")
+    _min_raw = values.get("{{MIN_CLEAN_OWNER_N}}") or values.get("MIN_CLEAN_OWNER_N")
+    try:
+        _min_n = int(float(_min_raw)) if _min_raw not in (None, "", "N/A") else 30
+    except (TypeError, ValueError):
+        _min_n = 30
+    try:
+        if _owner_raw not in (None, "", "N/A") and int(float(_owner_raw)) < _min_n:
+            _old_s33 = (
+                "Where sample size permits, two distinct stacking indicators are reported among clean-stove owners: "
+                "(i) any secondary stove use (`STACK_AMONG_OWNERS`: `{{STACK_AMONG_OWNERS}}%`, n = {{STACK_AMONG_OWNERS_N}}), "
+                "and (ii) biomass stacking with Exposure Tier ≤ 2 (`PCT_STACKING_DILUTION`: `{{PCT_STACKING_DILUTION}}%`). "
+                "When the clean-stove owner sample is below the configured minimum threshold, the right-hand panel of Figure 10 "
+                "is omitted because too few households are available to report stacking patterns reliably."
+            )
+            text = text.replace(
+                _old_s33,
+                f"Because fewer than {_min_n} sampled households use a clean stove as their main stove, "
+                "stacking shares among clean-stove owners are not reported and the right-hand panel of Figure 10 is omitted."
+            )
+    except (TypeError, ValueError):
+        pass
     replaced = 0
     charts_replaced = 0
 
