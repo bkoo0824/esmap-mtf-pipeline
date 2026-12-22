@@ -1435,7 +1435,7 @@ def chart_stove_stacking_matrix():
 
     ax2 = axes[1]
     # Subplot 2: Stacking Dilution Effect (Among Clean Stove Owners)
-    n_suffix = f" (n = {owner_n})" if owner_n is not None else ""
+    n_suffix = f", n = {owner_n}" if owner_n is not None else ""
     labels2 = ["Stacked w/ Biomass\n(Exposure Tier <= 2)", "Non-Diluted\n(Clean Stove Owners)"]
     shares2 = [pct_dilution, 100.0 - pct_dilution]
     colors2 = [WB_CORAL, "#2ECC71"]
