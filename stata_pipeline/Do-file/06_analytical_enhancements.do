@@ -74,7 +74,7 @@
 
 	*===========================================================================
 	*  ENHANCEMENT 2: STOVE STACKING DILUTION
-	*  Flag: owns clean fuel stove but Exposure tier ≤ 1 (biomass stacking)
+	*  Flag: owns clean fuel stove + biomass stove with Exposure tier <= 2 (matches Python mtf_engine.py)
 	*===========================================================================
 
 	capture drop stacking_dilution
@@ -84,7 +84,7 @@
 		cs_exp_tier <= 2 & cs_exp_tier != .
 	lab define stacking_dilution 0 "No dilution" 1 "Stove stacking dilution", replace
 	lab val stacking_dilution stacking_dilution
-	lab var stacking_dilution "Stove stacking dilution: clean stove owner but Exposure Tier ≤1"
+	lab var stacking_dilution "Stove stacking dilution: clean stove owner + biomass stove, Exposure Tier <= 2"
 
 	* Sub-flag: owns BOTH clean stove AND traditional stove
 	gen own_both_stoves = (clean_stove == 1 & trad_stove == 1)

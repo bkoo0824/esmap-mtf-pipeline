@@ -339,6 +339,16 @@
 	else {
 		scalar json_PCT_STACKING_DILUTION = .
 	}
+	* Traditional-only stove share (direct indicator: no clean stove, no stacking; per work-laptop_96)
+	capture drop _trad_only_stove
+	capture gen byte _trad_only_stove = (clean_stove == 0 & own_both_stoves == 0) if !missing(clean_stove) & !missing(own_both_stoves)
+	capture svy: mean _trad_only_stove
+	if !_rc {
+		scalar json_PCT_TRAD_ONLY_STOVE = e(b)[1,1] * 100
+	}
+	else {
+		scalar json_PCT_TRAD_ONLY_STOVE = .
+	}
 
 	* Grid attribute deficits
 	svy, subpop(if elec_tech_type == 1): ///

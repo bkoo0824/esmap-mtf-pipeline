@@ -867,6 +867,10 @@ class MTFEngine:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["own_both_stoves"], w))
         elif "stove_stacking" in df.columns:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["stove_stacking"], w))
+        if "clean_stove" in df.columns and "own_both_stoves" in df.columns:
+            _m = df["clean_stove"].notna() & df["own_both_stoves"].notna()
+            _trad_only = ((df["clean_stove"] == 0) & (df["own_both_stoves"] == 0)).astype(float)
+            self.set_tok("PCT_TRAD_ONLY_STOVE", svy_pct(_trad_only, w, _m) if _m.any() else float("nan"))
 
         if "deficit_qual" in df.columns:
             self.set_tok("PCT_VOLTAGE_DAMAGE", svy_pct(df["deficit_qual"], w, df["elec_tech_type"] == 1 if "elec_tech_type" in df.columns else grid_hh))
