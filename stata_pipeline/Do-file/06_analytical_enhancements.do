@@ -691,7 +691,7 @@
 			save "$wip_hh/stove_time_use.dta", replace
 		}
 	restore
-	capture merge 1:1 interview__id using "$wip_hh/stove_time_use.dta", nogen
+	capture merge 1:1 interview__id using "$wip_hh/stove_time_use.dta", keep(master match) nogen
 	lab var hr_3stone_hh "Weekly cooking hours on 3-stone / open fire"
 	lab var hr_trad_hh   "Weekly cooking hours on traditional/artisanal charcoal stove"
 	lab var hr_ics_hh    "Weekly cooking hours on improved biomass cookstove (ICS)"
