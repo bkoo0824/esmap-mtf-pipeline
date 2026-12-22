@@ -691,7 +691,12 @@
 			save "$wip_hh/stove_time_use.dta", replace
 		}
 	restore
+	local _n_pre_stu = _N
 	capture merge 1:1 interview__id using "$wip_hh/stove_time_use.dta", keep(master match) nogen
+	if _N != `_n_pre_stu' {
+		di as error "FATAL: observation count changed during stove_time_use merge (`_n_pre_stu' -> " _N ")"
+		exit 459
+	}
 	lab var hr_3stone_hh "Weekly cooking hours on 3-stone / open fire"
 	lab var hr_trad_hh   "Weekly cooking hours on traditional/artisanal charcoal stove"
 	lab var hr_ics_hh    "Weekly cooking hours on improved biomass cookstove (ICS)"
@@ -739,7 +744,12 @@
 			save "$wip_hh/grid_appliance_roster_hh.dta", replace
 		}
 	restore
+	local _n_pre_app = _N
 	capture merge 1:1 interview__id using "$wip_hh/grid_appliance_roster_hh.dta", keep(master match) nogen
+	if _N != `_n_pre_app' {
+		di as error "FATAL: observation count changed during grid_appliance_roster_hh merge (`_n_pre_app' -> " _N ")"
+		exit 459
+	}
 	foreach v of varlist app_lighting app_tv app_fridge app_fan app_phone app_radio ///
 	                     app_iron app_pc app_ac app_micro app_blender app_waterht {
 		capture replace `v' = 0 if `v' == .

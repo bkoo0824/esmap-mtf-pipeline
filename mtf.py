@@ -461,6 +461,8 @@ def cmd_parity(ctx: Ctx, tol=TOL, min_common=40) -> int:
         print(f"    {k}: stata={x} python={y}")
     update_manifest(ctx, "parity", {"common": common, "mismatches": len(rows), "tolerance": tol,
                                     "only_in_stata": len(only_s), "only_in_python": len(only_p)})
+    if any(k == "SAMPLE_SIZE" for k, _, _, _ in rows):
+        print("✗ Parity failed: SAMPLE_SIZE differs between Stata and Python."); return 1
     if common < min_common:
         print(f"✗ Parity not established: only {common} comparable indicators (< {min_common})."); return 1
     return 1 if rows else 0
