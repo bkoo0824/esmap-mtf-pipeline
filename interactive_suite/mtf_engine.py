@@ -871,17 +871,31 @@ class MTFEngine:
             _m = df["clean_stove"].notna() & df["own_both_stoves"].notna()
             _trad_only = ((df["clean_stove"] == 0) & (df["own_both_stoves"] == 0)).astype(float)
             self.set_tok("PCT_TRAD_ONLY_STOVE", svy_pct(_trad_only, w, _m) if _m.any() else float("nan"))
-        # Main-stove 3-group breakdown for Chart 14 pie (direct indicators, work-laptop_101/105/107)
-        _sc = float(self.vals.get("STOVE_CLEAN_ALL_N", float("nan")))
-        _s3 = float(self.vals.get("STOVE_3STONE_N", 0.0))
-        _st = float(self.vals.get("STOVE_TRAD_N", 0.0))
-        _si = float(self.vals.get("STOVE_ICS_N", 0.0))
-        _so = float(self.vals.get("STOVE_OTHER_N", float("nan")))
+        # Main-stove 3-group breakdown for Chart 14 pie (work-laptop_101/105/107/109)
+        def _res(k):
+            v = self.results.get(f"{{{{{k}}}}}")
+            try:
+                f = float(v)
+                return f if not np.isnan(f) else float("nan")
+            except (TypeError, ValueError):
+                return float("nan")
+        _sc = _res("STOVE_CLEAN_ALL_N")
+        if np.isnan(_sc):
+            _sc_l = _res("STOVE_CLEAN_N")
+            _sc_e = _res("STOVE_ELEC_N")
+            if not np.isnan(_sc_l) or not np.isnan(_sc_e):
+                _sc = (0.0 if np.isnan(_sc_l) else _sc_l) + (0.0 if np.isnan(_sc_e) else _sc_e)
+        _s3 = _res("STOVE_3STONE_N")
+        _st = _res("STOVE_TRAD_N")
+        _si = _res("STOVE_ICS_N")
+        _so = _res("STOVE_OTHER_N")
         if not np.isnan(_sc):
-            _sb = _s3 + _st + _si
             self.set_tok("PCT_STOVE_CLEAN_MAIN", round(_sc, 1))
+        if not (np.isnan(_s3) and np.isnan(_st) and np.isnan(_si)):
+            _sb = (0.0 if np.isnan(_s3) else _s3) + (0.0 if np.isnan(_st) else _st) + (0.0 if np.isnan(_si) else _si)
             self.set_tok("PCT_STOVE_BIOMASS_MAIN", round(_sb, 1))
-            self.set_tok("PCT_STOVE_OTHER_MAIN", round(_so, 1) if not np.isnan(_so) else float("nan"))
+        if not np.isnan(_so):
+            self.set_tok("PCT_STOVE_OTHER_MAIN", round(_so, 1))
 
         if "deficit_qual" in df.columns:
             self.set_tok("PCT_VOLTAGE_DAMAGE", svy_pct(df["deficit_qual"], w, df["elec_tech_type"] == 1 if "elec_tech_type" in df.columns else grid_hh))
