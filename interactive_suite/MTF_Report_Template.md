@@ -694,7 +694,7 @@ Under standard MTF methodology, the Exposure attribute is evaluated based on the
 Figure 10 displays household cookstove stacking patterns (and, where owner sample size permits, the exposure dilution effect among clean cookstove owners).
 
 ![Figure 10: Household Cookstove Stacking Patterns]({{CHART_STOVE_STACKING}})
-*Figure 10: Household cookstove stacking typology in {{COUNTRY_NAME}}. When shown, the right-hand panel reports biomass stacking dilution (clean-stove owners also using a biomass stove with Exposure Tier ≤ 2), which is distinct from any secondary stove use (`STACK_AMONG_OWNERS`).*
+*Figure 10: Household cookstove stacking typology in {{COUNTRY_NAME}}. "Others" (`{{PCT_STOVE_OTHER_MAIN}}%` weighted) includes kerosene stoves and households with no main stove recorded or unclassified; households without a classified main stove are excluded from exposure-tier averages. When shown, the right-hand panel reports biomass stacking dilution (clean-stove owners also using a biomass stove with Exposure Tier ≤ 2), which is distinct from any secondary stove use (`STACK_AMONG_OWNERS`).*
 
 ---
 
