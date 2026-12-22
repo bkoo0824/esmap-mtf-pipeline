@@ -1382,7 +1382,12 @@ def chart_stove_stacking_matrix():
     clean_own    = float(vals.get("PCT_CLEAN_STOVE_OWNERSHIP", float("nan")))
     owner_n_raw  = vals.get("CLEAN_OWNER_N")
     # Default threshold 30 (TTL decision 2026-12-22, work-laptop_92); override via country_config.yaml
-    min_owner_n  = int(float(vals.get("MIN_CLEAN_OWNER_N", 30)))
+    _min_raw = vals.get("MIN_CLEAN_OWNER_N", None)
+    try:
+        _min_f = float(_min_raw) if _min_raw not in (None, "", "N/A") else float("nan")
+        min_owner_n = 30 if np.isnan(_min_f) else int(_min_f)
+    except (TypeError, ValueError):
+        min_owner_n = 30
 
     owner_n = None
     if owner_n_raw not in (None, "", "N/A"):
