@@ -329,10 +329,16 @@
 	scalar json_MEN_FUEL_TIME   = e(b)[1,2] / 52 / 7 * 60
 	scalar json_WOMEN_FUEL_WORKDAYS = e(b)[1,1] / 8          // working days/yr
 
-	* Stove stacking dilution %
-	svy: mean stacking_dilution own_both_stoves
-	scalar json_PCT_STOVE_STACKING = e(b)[1,2] * 100
-	scalar json_PCT_STACKING_DILUTION = e(b)[1,1] * 100
+	* Stove stacking dilution % (among clean-stove owners, per TTL decision in work-laptop_90)
+	svy: mean own_both_stoves
+	scalar json_PCT_STOVE_STACKING = e(b)[1,1] * 100
+	capture svy, subpop(if clean_stove == 1): mean stacking_dilution
+	if !_rc {
+		scalar json_PCT_STACKING_DILUTION = e(b)[1,1] * 100
+	}
+	else {
+		scalar json_PCT_STACKING_DILUTION = .
+	}
 
 	* Grid attribute deficits
 	svy, subpop(if elec_tech_type == 1): ///

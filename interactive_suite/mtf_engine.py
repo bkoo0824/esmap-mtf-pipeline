@@ -857,7 +857,12 @@ class MTFEngine:
             dil = df["stacking_dilution"].astype(float)
             if "cs_exp_tier" in df.columns:   # as Stata 06: dilution only if exposure tier <= 2
                 dil = ((dil == 1) & (df["cs_exp_tier"] <= 2) & df["cs_exp_tier"].notna()).astype(float)
-            self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w))
+            # Denominator: clean-stove owners (per TTL decision in work-laptop_90)
+            if "clean_stove" in df.columns:
+                cs_mask = df["clean_stove"] == 1
+                self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w, cs_mask) if cs_mask.any() else float("nan"))
+            else:
+                self.set_tok("PCT_STACKING_DILUTION", svy_pct(dil, w))
         if "own_both_stoves" in df.columns:
             self.set_tok("PCT_STOVE_STACKING", svy_pct(df["own_both_stoves"], w))
         elif "stove_stacking" in df.columns:

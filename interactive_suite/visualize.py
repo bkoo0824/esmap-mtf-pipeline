@@ -1389,7 +1389,9 @@ def chart_stove_stacking_matrix():
     ax1.set_title("Household Cooking Practice Typology\n(National Population)", fontsize=11, fontweight="bold", color=WB_NAVY)
 
     # Subplot 2: Stacking Dilution Effect (Among Clean Stove Owners)
-    labels2 = ["Primary Meal Cooked on\nTraditional Biomass (Dilution)", "Primary Meal Cooked on\nClean Stove / Fuel"]
+    owner_n = vals.get("CLEAN_OWNER_N")
+    n_suffix = f" (n = {int(owner_n)})" if owner_n not in (None, "", "N/A") and not np.isnan(float(owner_n)) else ""
+    labels2 = ["Stacked w/ Biomass\n(Exposure Tier <= 2)", "Non-Diluted\n(Clean Stove Owners)"]
     shares2 = [pct_dilution, 100.0 - pct_dilution]
     colors2 = [WB_CORAL, "#2ECC71"]
 
@@ -1400,7 +1402,7 @@ def chart_stove_stacking_matrix():
 
     ax2.set_ylim(0, 110)
     ax2.set_ylabel("% of Clean Stove Owners", fontsize=10, fontweight="bold")
-    ax2.set_title("The 'Stacking Dilution' Effect\n(Primary Fuel Among Households Owning a Clean Stove)", fontsize=11, fontweight="bold", color=WB_NAVY)
+    ax2.set_title(f"The 'Stacking Dilution' Effect\n(Among Households Owning a Clean Stove{n_suffix})", fontsize=11, fontweight="bold", color=WB_NAVY)
     ax2.spines[["top", "right"]].set_visible(False)
     ax2.grid(axis="y", alpha=0.3, linestyle="--")
 
