@@ -465,10 +465,10 @@
 	scalar json_STOVE_ELEC_N   = e(b)[1,5] * 100
 	scalar json_STOVE_OTHER_N  = e(b)[1,6] * 100
 	scalar json_STOVE_CLEAN_ALL_N = json_STOVE_CLEAN_N + json_STOVE_ELEC_N
-	* Main-stove 3-group breakdown for Chart 14 pie (work-laptop_101/105 TTL decision)
+	* Main-stove 3-group breakdown for Chart 14 pie (direct indicators, work-laptop_101/105/107)
 	scalar json_PCT_STOVE_CLEAN_MAIN   = json_STOVE_CLEAN_ALL_N
 	scalar json_PCT_STOVE_BIOMASS_MAIN = json_STOVE_3STONE_N + json_STOVE_TRAD_N + json_STOVE_ICS_N
-	scalar json_PCT_STOVE_OTHER_MAIN   = max(0, 100 - json_PCT_STOVE_CLEAN_MAIN - json_PCT_STOVE_BIOMASS_MAIN)
+	scalar json_PCT_STOVE_OTHER_MAIN   = json_STOVE_OTHER_N
 
 	svy, subpop(if loc_urban_rural == 1): mean stove_3stone stove_trad stove_ics stove_clean stove_elec stove_other
 	scalar json_STOVE_3STONE_U = e(b)[1,1] * 100
