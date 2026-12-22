@@ -1369,19 +1369,47 @@ def chart_stove_stacking_matrix():
     pct_stacking = float(vals.get("PCT_STOVE_STACKING", float("nan")))
     pct_dilution = float(vals.get("PCT_STACKING_DILUTION", float("nan")))
     clean_own    = float(vals.get("PCT_CLEAN_STOVE_OWNERSHIP", float("nan")))
+    owner_n_raw  = vals.get("CLEAN_OWNER_N")
+    min_owner_n  = vals.get("MIN_CLEAN_OWNER_N")  # optional threshold from config
+
+    owner_n = None
+    if owner_n_raw not in (None, "", "N/A"):
+        try:
+            _n = float(owner_n_raw)
+            if not np.isnan(_n):
+                owner_n = int(_n)
+        except (TypeError, ValueError):
+            pass
+
+    if np.isnan(pct_dilution):
+        QA_ROWS.append(("chart_stove_stacking_matrix", "skipped", "PCT_STACKING_DILUTION missing"))
+        print("  ℹ  chart_stove_stacking_matrix skipped: PCT_STACKING_DILUTION missing.")
+        return False
+    if min_owner_n not in (None, "", "N/A") and owner_n is not None and owner_n < int(float(min_owner_n)):
+        QA_ROWS.append(("chart_stove_stacking_matrix", "skipped_small_n", f"CLEAN_OWNER_N={owner_n} < {int(float(min_owner_n))}"))
+        print(f"  ℹ  chart_stove_stacking_matrix skipped: CLEAN_OWNER_N={owner_n} below threshold {int(float(min_owner_n))}.")
+        return False
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5.5), dpi=150)
 
     # Subplot 1: Cooking Practice Breakdown (100% Pie / Donut)
-    labels1 = ["Traditional Only\n(Firewood / Biomass)", "Multi-Stove Stacking\n(Biomass + Charcoal/LPG)", "Clean Fuel Only\n(LPG / Electric)"]
-    clean_only = max(0.0, clean_own * (1.0 - pct_dilution/100.0))
-    stacking_share = pct_stacking
-    trad_only = max(0.0, 100.0 - clean_only - stacking_share)
-    shares1 = [trad_only, stacking_share, clean_only]
-    colors1 = ["#D9534F", WB_AMBER, "#27AE60"]
+    clean_only = max(0.0, clean_own * (1.0 - pct_dilution/100.0)) if not np.isnan(clean_own) else 0.0
+    stacking_share = max(0.0, pct_stacking) if not np.isnan(pct_stacking) else 0.0
+    trad_only_raw = vals.get("PCT_TRAD_ONLY_STOVE")
+    if trad_only_raw not in (None, "", "N/A") and not np.isnan(float(trad_only_raw)):
+        trad_only = max(0.0, float(trad_only_raw))
+        other_share = max(0.0, 100.0 - trad_only - stacking_share - clean_only)
+    else:
+        trad_only = 0.0
+        other_share = max(0.0, 100.0 - stacking_share - clean_only)
+    labels1 = ["Traditional Only\n(Direct indicator)", "Multi-Stove Stacking\n(Biomass + Charcoal/LPG)", "Clean Fuel Only\n(LPG / Electric)", "Other / missing"]
+    shares1 = [trad_only, stacking_share, clean_only, other_share]
+    colors1 = ["#D9534F", WB_AMBER, "#27AE60", "#95A5A6"]
+    nonzero = [(l, s, c) for l, s, c in zip(labels1, shares1, colors1) if s > 0]
+    labels1, shares1, colors1 = zip(*nonzero) if nonzero else (["No data"], [100.0], ["#95A5A6"])
 
     wedges, texts, autotexts = ax1.pie(shares1, labels=labels1, autopct="%1.1f%%", startangle=140,
-                                       colors=colors1, explode=(0.02, 0.05, 0.05),
+                                       colors=colors1,
                                        textprops=dict(color=WB_NAVY, fontweight="bold", fontsize=9))
     for at in autotexts:
         at.set_color("white")
@@ -1389,8 +1417,7 @@ def chart_stove_stacking_matrix():
     ax1.set_title("Household Cooking Practice Typology\n(National Population)", fontsize=11, fontweight="bold", color=WB_NAVY)
 
     # Subplot 2: Stacking Dilution Effect (Among Clean Stove Owners)
-    owner_n = vals.get("CLEAN_OWNER_N")
-    n_suffix = f" (n = {int(owner_n)})" if owner_n not in (None, "", "N/A") and not np.isnan(float(owner_n)) else ""
+    n_suffix = f" (n = {owner_n})" if owner_n is not None else ""
     labels2 = ["Stacked w/ Biomass\n(Exposure Tier <= 2)", "Non-Diluted\n(Clean Stove Owners)"]
     shares2 = [pct_dilution, 100.0 - pct_dilution]
     colors2 = [WB_CORAL, "#2ECC71"]
