@@ -359,6 +359,15 @@ def cmd_check(ctx: Ctx, require_approval=False, quiet=False) -> int:
     elif not g.exists():
         A("WARN", "stata globals", "Do-file/00_country_globals.do not found: run `globals` before the Stata route")
 
+    # WP4: warn if Stata _base_ master is older than build/harmonization do-files
+    base_dta = ctx.raw_dir / f"_base_{ctx.cfg.get('master_dta', 'master.dta')}"
+    if base_dta.exists():
+        base_mt = base_dta.stat().st_mtime
+        for _do in ("00_build_master_dataset.do", "00_country_harmonization.do"):
+            _p = ctx.dir / "Do-file" / _do
+            if _p.exists() and _p.stat().st_mtime > base_mt:
+                A("WARN", "stata base", f"{base_dta.name} is older than Do-file/{_do}: delete/rename base to rebuild")
+
     ctx.write_report()
     if not quiet:
         ctx.print_findings()
