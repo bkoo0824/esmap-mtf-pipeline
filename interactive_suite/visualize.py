@@ -1465,6 +1465,10 @@ if __name__ == "__main__":
         print(f"[ERROR] {XLS_PATH} not found. Run Stata pipeline first.", file=sys.stderr)
         sys.exit(1)
 
+    # Bug 2 (work-laptop_94/96): clear previous PNGs so failed/skipped charts are never embedded stale
+    for _old_png in CHARTS_DIR.glob("*.png"):
+        _old_png.unlink(missing_ok=True)
+
     def _run(fn):
         _MISSING_NOW.clear()
         n_before = len(QA_ROWS)
