@@ -717,6 +717,8 @@
 			}
 			capture confirm variable SEC_F_Q01
 			if !_rc keep if SEC_F_Q01 == 1
+			* Liberia uses appliance__id while GNB uses appliances__id (work-laptop_98 Bug A)
+			capture clonevar appliances__id = appliance__id
 
 			* Consolidated indicator flags
 			gen byte app_lighting = inlist(appliances__id, 1, 2, 3, 4, 40)
@@ -737,7 +739,7 @@
 			save "$wip_hh/grid_appliance_roster_hh.dta", replace
 		}
 	restore
-	capture merge 1:1 interview__id using "$wip_hh/grid_appliance_roster_hh.dta", nogen
+	capture merge 1:1 interview__id using "$wip_hh/grid_appliance_roster_hh.dta", keep(master match) nogen
 	foreach v of varlist app_lighting app_tv app_fridge app_fan app_phone app_radio ///
 	                     app_iron app_pc app_ac app_micro app_blender app_waterht {
 		capture replace `v' = 0 if `v' == .
