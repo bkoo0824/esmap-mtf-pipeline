@@ -1,0 +1,36 @@
+# ESMAP MTF Pipeline — Input Variable Contract (WP1 draft)
+# Source: mtf_builder.py / 00_build_master_dataset.do / work-laptop_89.md
+# Status: starter contract covering core cross-country modules & keys.
+
+household:
+  file: "section_a.dta" # or country-configured household roster
+  keys: ["interview__key", "interview__id"]
+  required:
+    - name: "sample_weight"
+      type: "numeric"
+      used_for: "survey weights (svyset)"
+    - name: "psu"
+      type: "string_fixed_length"
+      used_for: "primary sampling unit (leading zeros preserved)"
+
+credit:
+  required_config:
+    - "credit_no_access_codes"
+    - "credit_formal_codes"
+  notes: "Classify B16 codes from questionnaire labels in Calibration Code_Decisions sheet."
+
+appliances:
+  indicator_source: "appliance roster only (no free-text overrides)"
+  notes: "TTL decision 2026-12-22 (work-laptop_88): has_radio from roster only."
+
+cooking:
+  variables:
+    - name: "clean_stove"
+      type: "binary_0_1"
+      used_for: "PCT_STACKING_DILUTION denominator (work-laptop_90)"
+    - name: "stacking_dilution"
+      type: "binary_0_1"
+      used_for: "Chart 14 stacking dilution among clean-stove owners"
+    - name: "cs_exp_tier"
+      type: "ordinal_0_5"
+      used_for: "Exposure tier threshold in stacking_dilution"
