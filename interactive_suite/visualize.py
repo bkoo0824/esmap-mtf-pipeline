@@ -1407,26 +1407,36 @@ def chart_stove_stacking_matrix():
     fig, axes = plt.subplots(1, 1 if skip_right else 2, figsize=(7.2, 5.5) if skip_right else (13, 5.5), dpi=150)
     ax1 = axes if skip_right else axes[0]
 
-    # Subplot 1: Cooking Practice Breakdown (direct indicators when available; legend avoids tiny-slice overlap)
-    clean_only = max(0.0, clean_own * (1.0 - (0.0 if np.isnan(pct_dilution) else pct_dilution) / 100.0)) if not np.isnan(clean_own) else 0.0
-    stacking_share = max(0.0, pct_stacking) if not np.isnan(pct_stacking) else 0.0
-    trad_only_raw = vals.get("PCT_TRAD_ONLY_STOVE")
-    if trad_only_raw not in (None, "", "N/A") and not np.isnan(float(trad_only_raw)):
-        trad_only = max(0.0, float(trad_only_raw))
-        other_share = max(0.0, 100.0 - trad_only - stacking_share - clean_only)
+    # Subplot 1: Main-stove 3-group breakdown (TTL decision work-laptop_101/105)
+    _sc = vals.get("PCT_STOVE_CLEAN_MAIN")
+    _sb = vals.get("PCT_STOVE_BIOMASS_MAIN")
+    _so = vals.get("PCT_STOVE_OTHER_MAIN")
+    if all(x not in (None, "", "N/A") and not np.isnan(float(x)) for x in (_sc, _sb, _so)):
+        labels1 = ["Clean Stove (LPG / Electric / Solar)", "Biomass Stove (Trad., 3-Stone, ICS)", "Others (Kerosene / Unclassified / Missing)"]
+        shares1 = [max(0.0, float(_sc)), max(0.0, float(_sb)), max(0.0, float(_so))]
+        colors1 = ["#27AE60", "#D9534F", "#95A5A6"]
+        pie_title = "Primary Cookstove Group\n(Main Stove, National Population)"
     else:
-        trad_only = 0.0
-        other_share = max(0.0, 100.0 - stacking_share - clean_only)
-    labels1 = ["Traditional Only (Firewood / Biomass)", "Multi-Stove Stacking (Biomass + Charcoal/LPG)", "Clean Fuel Only (LPG / Electric)", "Other / missing"]
-    shares1 = [trad_only, stacking_share, clean_only, other_share]
-    colors1 = ["#D9534F", WB_AMBER, "#27AE60", "#95A5A6"]
+        clean_only = max(0.0, clean_own * (1.0 - (0.0 if np.isnan(pct_dilution) else pct_dilution) / 100.0)) if not np.isnan(clean_own) else 0.0
+        stacking_share = max(0.0, pct_stacking) if not np.isnan(pct_stacking) else 0.0
+        trad_only_raw = vals.get("PCT_TRAD_ONLY_STOVE")
+        if trad_only_raw not in (None, "", "N/A") and not np.isnan(float(trad_only_raw)):
+            trad_only = max(0.0, float(trad_only_raw))
+            other_share = max(0.0, 100.0 - trad_only - stacking_share - clean_only)
+        else:
+            trad_only = 0.0
+            other_share = max(0.0, 100.0 - stacking_share - clean_only)
+        labels1 = ["Traditional Only (Firewood / Biomass)", "Multi-Stove Stacking (Biomass + Charcoal/LPG)", "Clean Fuel Only (LPG / Electric)", "Other / missing"]
+        shares1 = [trad_only, stacking_share, clean_only, other_share]
+        colors1 = ["#D9534F", WB_AMBER, "#27AE60", "#95A5A6"]
+        pie_title = "Household Cooking Practice Typology\n(National Population)"
     nonzero = [(l, s, c) for l, s, c in zip(labels1, shares1, colors1) if s > 0]
     labels1, shares1, colors1 = zip(*nonzero) if nonzero else (["No data"], [100.0], ["#95A5A6"])
 
     wedges, _ = ax1.pie(shares1, startangle=140, colors=colors1, wedgeprops=dict(edgecolor="white", linewidth=0.8))
     legend_labels = [f"{l}: {s:.1f}%" for l, s in zip(labels1, shares1)]
     ax1.legend(wedges, legend_labels, loc="lower center", bbox_to_anchor=(0.5, -0.18), frameon=False, fontsize=8.8)
-    ax1.set_title("Household Cooking Practice Typology\n(National Population)", fontsize=11, fontweight="bold", color=WB_NAVY)
+    ax1.set_title(pie_title, fontsize=11, fontweight="bold", color=WB_NAVY)
 
     if skip_right:
         plt.tight_layout()
