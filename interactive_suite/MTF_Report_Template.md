@@ -687,14 +687,14 @@ Table 3.2 reports weekly cooking time among households that use each type of sto
 
 Cookstove stacking—the concurrent use of multiple cookstoves and fuels—reflects a household's strategy to meet diverse domestic cooking needs, accommodate large cooking vessels, and hedge against fuel price volatility or stock-outs.
 
-Clean cooking stoves are the main stove for `{{CLEAN_OWNER_PCT}}%` of households (`{{CLEAN_OWNER_N}}` sampled households). Among these, `{{STACK_AMONG_OWNERS}}%` also use other stoves (n = {{STACK_AMONG_OWNERS_N}}). With so few households, stacking patterns and the exposure dilution among clean-stove owners cannot be estimated reliably, and Figure 10 should be read as illustrative.
+Clean cooking stoves are the main stove for `{{CLEAN_OWNER_PCT}}%` of households (`{{CLEAN_OWNER_N}}` sampled households). Where sample size permits, two distinct stacking indicators are reported among clean-stove owners: (i) any secondary stove use (`STACK_AMONG_OWNERS`: `{{STACK_AMONG_OWNERS}}%`, n = {{STACK_AMONG_OWNERS_N}}), and (ii) biomass stacking with Exposure Tier ≤ 2 (`PCT_STACKING_DILUTION`: `{{PCT_STACKING_DILUTION}}%`). When the clean-stove owner sample is below the configured minimum threshold, the right-hand panel of Figure 10 is omitted because too few households are available to report stacking patterns reliably.
 
 Under standard MTF methodology, the Exposure attribute is evaluated based on the primary cookstove and kitchen ventilation conditions; secondary stove stacking is not accounted for in the primary tier rating. Households whose primary stove is clean are therefore classified in high tiers even if secondary biomass fires are operated, while households whose primary stove is an open fire remain in Exposure Tier 0 or 1 regardless of secondary clean device ownership.
 
-Figure 10 displays cookstove stacking patterns and the exposure dilution effect among clean cookstove owners.
+Figure 10 displays household cookstove stacking patterns (and, where owner sample size permits, the exposure dilution effect among clean cookstove owners).
 
-![Figure 10: Stove Stacking Patterns and the Exposure Dilution Effect Among Clean Cookstove Owners]({{CHART_STOVE_STACKING}})
-*Figure 10: Stove stacking patterns and the exposure dilution effect among clean cookstove owners in {{COUNTRY_NAME}}.*
+![Figure 10: Household Cookstove Stacking Patterns]({{CHART_STOVE_STACKING}})
+*Figure 10: Household cookstove stacking typology in {{COUNTRY_NAME}}. When shown, the right-hand panel reports biomass stacking dilution (clean-stove owners also using a biomass stove with Exposure Tier ≤ 2), which is distinct from any secondary stove use (`STACK_AMONG_OWNERS`).*
 
 ---
 
